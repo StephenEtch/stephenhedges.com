@@ -1,0 +1,663 @@
+[
+ {
+  "id": "mariah-china-2025",
+  "artist": "Mariah Carey",
+  "title": "China - 2025",
+  "role": "",
+  "color": "#ff5abe",
+  "t": [
+   -0.65,
+   8.06,
+   0.45
+  ],
+  "r": 31.23,
+  "lines": 126091,
+  "photos": [
+   {
+    "w": 1600,
+    "h": 900
+   },
+   {
+    "w": 1600,
+    "h": 900
+   },
+   {
+    "w": 900,
+    "h": 1600
+   },
+   {
+    "w": 1600,
+    "h": 900
+   },
+   {
+    "w": 900,
+    "h": 1600
+   },
+   {
+    "w": 1600,
+    "h": 900
+   },
+   {
+    "w": 1600,
+    "h": 900
+   },
+   {
+    "w": 900,
+    "h": 1600
+   },
+   {
+    "w": 1600,
+    "h": 900
+   },
+   {
+    "w": 1600,
+    "h": 900
+   },
+   {
+    "w": 900,
+    "h": 1600
+   },
+   {
+    "w": 900,
+    "h": 1600
+   },
+   {
+    "w": 900,
+    "h": 1600
+   }
+  ],
+  "fw": 0.54,
+  "fh": 0.274,
+  "fx": 0.011,
+  "fy": -0.001
+ },
+ {
+  "id": "mariah-xmas-25",
+  "artist": "Mariah Carey",
+  "title": "Christmas Show - 2025",
+  "role": "",
+  "color": "#ff8fd0",
+  "t": [
+   -0.25,
+   6.75,
+   -7.68
+  ],
+  "r": 20.6,
+  "lines": 107083,
+  "photos": [],
+  "fw": 0.453,
+  "fh": 0.352,
+  "fx": 0.007,
+  "fy": -0.004
+ },
+ {
+  "id": "mariah-sp",
+  "artist": "Mariah Carey",
+  "title": "São Paulo - 2024",
+  "role": "",
+  "color": "#ff5abe",
+  "t": [
+   -0.08,
+   9.16,
+   -3.1
+  ],
+  "r": 22.39,
+  "lines": 109522,
+  "photos": [],
+  "fw": 0.531,
+  "fh": 0.312,
+  "fx": 0.002,
+  "fy": -0.015
+ },
+ {
+  "id": "mariah-xmas-arena",
+  "artist": "Mariah Carey",
+  "title": "Christmas Tour - 2024",
+  "role": "",
+  "color": "#ff8fd0",
+  "t": [
+   -0.12,
+   9.05,
+   -8.82
+  ],
+  "r": 13.85,
+  "lines": 59336,
+  "photos": [],
+  "fw": 0.502,
+  "fh": 0.71,
+  "fx": 0.006,
+  "fy": -0.068
+ },
+ {
+  "id": "mariah-vegas",
+  "artist": "Mariah Carey",
+  "title": "Vegas Residency - 2024",
+  "role": "",
+  "color": "#ff5abe",
+  "t": [
+   -3.0,
+   6.77,
+   -6.83
+  ],
+  "r": 15.86,
+  "lines": 82024,
+  "photos": [],
+  "fw": 0.503,
+  "fh": 0.421,
+  "fx": -0.029,
+  "fy": 0.018
+ },
+ {
+  "id": "shm-paradise-again",
+  "artist": "Swedish House Mafia",
+  "title": "Paradise Again World Tour - 2022",
+  "role": "Show Director",
+  "color": "#ffffff",
+  "t": [
+   0.0,
+   10.86,
+   -1.12
+  ],
+  "r": 17.23,
+  "lines": 111250,
+  "photos": [],
+  "fw": 0.383,
+  "fh": 0.542,
+  "fx": -0.0,
+  "fy": 0.032
+ },
+ {
+  "id": "lorde-festivals-2026",
+  "artist": "Lorde",
+  "title": "Festival Tour - 2026",
+  "role": "",
+  "color": "#2dff37",
+  "t": [
+   0.0,
+   8.3,
+   -10.35
+  ],
+  "r": 12.01,
+  "lines": 77434,
+  "photos": [],
+  "fw": 0.432,
+  "fh": 0.639,
+  "fx": 0.021,
+  "fy": -0.05
+ },
+ {
+  "id": "sza-sos-2023",
+  "artist": "SZA",
+  "title": "SOS Tour - 2023 / 2024",
+  "role": "",
+  "color": "#5ad1ff",
+  "t": [
+   2.73,
+   10.65,
+   -8.05
+  ],
+  "r": 15.71,
+  "lines": 82772,
+  "photos": [],
+  "fw": 0.42,
+  "fh": 0.609,
+  "fx": -0.096,
+  "fy": 0.009
+ },
+ {
+  "id": "sza-mastercard",
+  "artist": "SZA",
+  "title": "Mastercard - 2024",
+  "role": "",
+  "color": "#5ad1ff",
+  "t": [
+   -8.1,
+   5.8,
+   4.58
+  ],
+  "r": 22.19,
+  "lines": 90001,
+  "photos": [],
+  "fw": 0.497,
+  "fh": 0.261,
+  "fx": -0.146,
+  "fy": -0.005
+ },
+ {
+  "id": "sza-wireless-2022",
+  "artist": "SZA",
+  "title": "Wireless Festival - 2022",
+  "role": "",
+  "color": "#5ad1ff",
+  "t": [
+   0.0,
+   6.65,
+   -6.4
+  ],
+  "r": 12.3,
+  "lines": 29246,
+  "photos": [],
+  "fw": 0.473,
+  "fh": 0.548,
+  "fx": -0.0,
+  "fy": -0.015
+ },
+ {
+  "id": "future-cfg-26",
+  "artist": "Future",
+  "title": "Camp Flog Gnaw - 2026",
+  "role": "",
+  "color": "#ff3b30",
+  "t": [
+   -0.03,
+   8.75,
+   -6.45
+  ],
+  "r": 10.79,
+  "lines": 113433,
+  "photos": [],
+  "fw": 0.601,
+  "fh": 0.677,
+  "fx": -0.001,
+  "fy": -0.014
+ },
+ {
+  "id": "future-summer-smash",
+  "artist": "Future",
+  "title": "Summer Smash - 2025",
+  "role": "",
+  "color": "#ff3b30",
+  "t": [
+   0.0,
+   8.99,
+   -4.65
+  ],
+  "r": 11.42,
+  "lines": 95386,
+  "photos": [],
+  "fw": 0.525,
+  "fh": 0.614,
+  "fx": -0.001,
+  "fy": -0.022
+ },
+ {
+  "id": "future-rlm",
+  "artist": "Future",
+  "title": "Rolling Loud Miami - 2024",
+  "role": "",
+  "color": "#ff3b30",
+  "t": [
+   -2.3,
+   8.31,
+   -5.0
+  ],
+  "r": 11.94,
+  "lines": 82048,
+  "photos": [],
+  "fw": 0.539,
+  "fh": 0.582,
+  "fx": 0.102,
+  "fy": -0.012
+ },
+ {
+  "id": "future-sanb",
+  "artist": "Future",
+  "title": "Don't Fall in Love Festival - 2025",
+  "role": "",
+  "color": "#ff3b30",
+  "t": [
+   0.0,
+   4.05,
+   -11.45
+  ],
+  "r": 6.4,
+  "lines": 63720,
+  "photos": [],
+  "fw": 0.468,
+  "fh": 0.313,
+  "fx": -0.003,
+  "fy": 0.023
+ },
+ {
+  "id": "jayz-yankee-26",
+  "artist": "Jay-Z",
+  "title": "Jay-Z 30 Tour - NYC - 2026",
+  "role": "",
+  "color": "#3aa0ff",
+  "t": [
+   0.0,
+   11.39,
+   -22.75
+  ],
+  "r": 41.16,
+  "lines": 121548,
+  "photos": [],
+  "fw": 0.381,
+  "fh": 0.305,
+  "fx": -0.0,
+  "fy": -0.037
+ },
+ {
+  "id": "jayz-lon",
+  "artist": "Jay-Z",
+  "title": "Jay-Z 30 Tour - London - 2026",
+  "role": "",
+  "color": "#3aa0ff",
+  "t": [
+   -1.1,
+   11.12,
+   -20.9
+  ],
+  "r": 55.07,
+  "lines": 119007,
+  "photos": [],
+  "fw": 0.389,
+  "fh": 0.245,
+  "fx": 0.003,
+  "fy": -0.038
+ },
+ {
+  "id": "jayz-sofi",
+  "artist": "Jay-Z",
+  "title": "Jay-Z 30 Tour - Los Angeles - 2026",
+  "role": "",
+  "color": "#3aa0ff",
+  "t": [
+   -1.38,
+   11.21,
+   -19.05
+  ],
+  "r": 52.11,
+  "lines": 119022,
+  "photos": [],
+  "fw": 0.424,
+  "fh": 0.266,
+  "fx": 0.011,
+  "fy": -0.026
+ },
+ {
+  "id": "jayz-roots",
+  "artist": "Jay-Z",
+  "title": "Jay-Z 30 Tour - Roots Picnic - 2026",
+  "role": "",
+  "color": "#3aa0ff",
+  "t": [
+   -0.03,
+   4.77,
+   -9.1
+  ],
+  "r": 10.48,
+  "lines": 115580,
+  "photos": [],
+  "fw": 0.491,
+  "fh": 0.456,
+  "fx": 0.002,
+  "fy": -0.033
+ },
+ {
+  "id": "jayz-par",
+  "artist": "Jay-Z",
+  "title": "Jay-Z 30 Tour - Paris - 2026",
+  "role": "",
+  "color": "#3aa0ff",
+  "t": [
+   -1.55,
+   11.04,
+   -20.45
+  ],
+  "r": 55.93,
+  "lines": 119107,
+  "photos": [],
+  "fw": 0.382,
+  "fh": 0.24,
+  "fx": 0.007,
+  "fy": -0.034
+ },
+ {
+  "id": "kidcudi-tour-2026",
+  "artist": "Kid Cudi",
+  "title": "Rebel Rangers Tour - 2026",
+  "role": "",
+  "color": "#9b7bff",
+  "t": [
+   -0.2,
+   8.84,
+   -8.45
+  ],
+  "r": 11.69,
+  "lines": 75916,
+  "photos": [],
+  "fw": 0.571,
+  "fh": 0.643,
+  "fx": 0.008,
+  "fy": 0.006
+ },
+ {
+  "id": "djo-lolla",
+  "artist": "Djo",
+  "title": "Lollapalooza - 2025",
+  "role": "",
+  "color": "#ffe14a",
+  "t": [
+   -0.05,
+   4.88,
+   -2.92
+  ],
+  "r": 23.29,
+  "lines": 135427,
+  "photos": [],
+  "fw": 0.483,
+  "fh": 0.274,
+  "fx": 0.0,
+  "fy": 0.0
+ },
+ {
+  "id": "djo-tour-2025",
+  "artist": "Djo",
+  "title": "Tour - 2025",
+  "role": "",
+  "color": "#ffe14a",
+  "t": [
+   0.0,
+   1.12,
+   -0.1
+  ],
+  "r": 2.0,
+  "lines": 758,
+  "photos": [],
+  "fw": 0.168,
+  "fh": 0.507,
+  "fx": 0.0,
+  "fy": 0.004
+ },
+ {
+  "id": "marias-coachella-2025",
+  "artist": "The Marías",
+  "title": "Coachella - 2025",
+  "role": "",
+  "color": "#ff9a6a",
+  "t": [
+   2.75,
+   7.2,
+   -9.93
+  ],
+  "r": 12.26,
+  "lines": 78879,
+  "photos": [],
+  "fw": 0.524,
+  "fh": 0.502,
+  "fx": -0.121,
+  "fy": -0.038
+ },
+ {
+  "id": "worship-tour-2026",
+  "artist": "Worship",
+  "title": "Tour - 2026",
+  "role": "",
+  "color": "#b4ff5a",
+  "t": [
+   -0.02,
+   7.76,
+   -2.17
+  ],
+  "r": 17.02,
+  "lines": 98388,
+  "photos": [],
+  "fw": 0.469,
+  "fh": 0.49,
+  "fx": 0.001,
+  "fy": 0.015
+ },
+ {
+  "id": "glorilla-snl",
+  "artist": "GloRilla",
+  "title": "SNL - 2025",
+  "role": "",
+  "color": "#2de0c8",
+  "t": [
+   -3.85,
+   3.08,
+   -3.05
+  ],
+  "r": 4.67,
+  "lines": 26323,
+  "photos": [],
+  "fw": 0.427,
+  "fh": 0.52,
+  "fx": -0.002,
+  "fy": -0.178
+ },
+ {
+  "id": "lilbaby-arena-2023",
+  "artist": "Lil Baby",
+  "title": "Arena Tour - 2023",
+  "role": "",
+  "color": "#ff8a1f",
+  "t": [
+   0.0,
+   9.77,
+   -5.55
+  ],
+  "r": 14.94,
+  "lines": 103909,
+  "photos": [],
+  "fw": 0.444,
+  "fh": 0.675,
+  "fx": -0.002,
+  "fy": 0.118
+ },
+ {
+  "id": "katseye-tour-2026",
+  "artist": "Katseye",
+  "title": "Wild World Tour - 2026",
+  "role": "",
+  "color": "#ff3df0",
+  "t": [
+   0.0,
+   8.74,
+   -16.65
+  ],
+  "r": 20.58,
+  "lines": 111538,
+  "photos": [],
+  "fw": 0.364,
+  "fh": 0.529,
+  "fx": 0.0,
+  "fy": -0.189
+ },
+ {
+  "id": "boat-tour",
+  "artist": "Lil Yachty",
+  "title": "Field Trip Tour - 2023",
+  "role": "",
+  "color": "#7fe0d0",
+  "t": [
+   0.05,
+   1.88,
+   -3.7
+  ],
+  "r": 8.71,
+  "lines": 8865,
+  "photos": [],
+  "fw": 0.474,
+  "fh": 0.226,
+  "fx": -0.003,
+  "fy": -0.046
+ },
+ {
+  "id": "fred-usa-arenas",
+  "artist": "Fred again..",
+  "title": "USA Arena Tour - 2024",
+  "role": "",
+  "color": "#4dff9e",
+  "t": [
+   0.0,
+   9.32,
+   0.4
+  ],
+  "r": 24.81,
+  "lines": 90002,
+  "photos": [],
+  "fw": 0.328,
+  "fh": 0.357,
+  "fx": 0.0,
+  "fy": 0.027
+ },
+ {
+  "id": "fred-sf",
+  "artist": "Fred again..",
+  "title": "San Francisco - 2024",
+  "role": "",
+  "color": "#4dff9e",
+  "t": [
+   0.0,
+   8.51,
+   7.1
+  ],
+  "r": 30.47,
+  "lines": 135008,
+  "photos": [],
+  "fw": 0.632,
+  "fh": 0.281,
+  "fx": 0.002,
+  "fy": 0.032
+ },
+ {
+  "id": "fred-italy",
+  "artist": "Fred again..",
+  "title": "Italy Tour - 2025",
+  "role": "",
+  "color": "#4dff9e",
+  "t": [
+   -0.1,
+   5.55,
+   -8.77
+  ],
+  "r": 8.82,
+  "lines": 39284,
+  "photos": [],
+  "fw": 0.533,
+  "fh": 0.523,
+  "fx": 0.007,
+  "fy": -0.052
+ },
+ {
+  "id": "fred-fabric-rave",
+  "artist": "Fred again..",
+  "title": "USB002 Tour - 2025 / 2026",
+  "role": "",
+  "color": "#4dff9e",
+  "t": [
+   0.0,
+   7.12,
+   -8.6
+  ],
+  "r": 14.42,
+  "lines": 90048,
+  "photos": [],
+  "fw": 0.493,
+  "fh": 0.548,
+  "fx": 0.007,
+  "fy": -0.034
+ }
+]
