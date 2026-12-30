@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stephen Hedges</title>
+<meta name="claude:search" content="Portfolio site for a live show technical director and show director. Pick a show from the list and its 3D line model orbits once, then photos of the show pop up in a grid; tap one to see it full screen. Black background with thin coloured line drawings of concert stages.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fragment+Mono&display=swap" rel="stylesheet">
+<style>
+/* One dark world by choice. The model fills the screen; text sits at the edges. */
+:root{
+  --bg:#000000; --text:#f3f1ea; --accent:#ffb000; --pale:#ffd68a; --muted:#8a8985; --line:rgba(255,255,255,.22);
+  --display:"Helvetica Neue",Helvetica,Arial,sans-serif; --mono:"Fragment Mono",ui-monospace,Menlo,Consolas,monospace;
+  --pad:clamp(16px,2.6vw,44px); --list-w:330px;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;line-height:1.4;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+a{color:var(--pale);text-decoration:none} a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;z-index:1;cursor:grab}   /* the endless canvas: drag to move around */
+#gl:active{cursor:grabbing}
+.shade{position:fixed;left:0;top:0;bottom:0;width:min(640px,70vw);z-index:2;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.5) 45%,rgba(0,0,0,0))}   /* keeps the list readable over the particles */
+#labels{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+#labels button{position:absolute;left:0;top:0;pointer-events:auto;white-space:nowrap;color:var(--pale);font-size:11px;letter-spacing:.08em;padding:6px 10px;border:1px solid rgba(255,214,138,.28);background:rgba(0,0,0,.55)}
+#labels button:hover,#labels button:focus-visible{color:var(--accent);border-color:var(--accent)}
+.top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:var(--pad) var(--pad) 0;pointer-events:none;z-index:3}
+.top>*{pointer-events:auto}
+.me{margin:0;font-weight:400;font-size:17px;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.what{margin:4px 0 0;color:var(--pale);text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+.right{text-align:right;text-transform:uppercase;letter-spacing:.04em}
+.clock{font-variant-numeric:tabular-nums}
+</style>
+<canvas id="gl" aria-label="A dark canvas of drifting particles. Photos show through where particles gather. Drag to move around; choose a show to go to it."></canvas>
+<div class="shade"></div>
+<div id="labels" aria-label="Shows on the canvas"></div>
+<header class="top">
+  <div><h1 class="me"><button type="button" id="homeBtn" aria-label="Stephen Hedges, back to the start" style="pointer-events:auto;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;padding:0">Stephen Hedges</button></h1><p class="what">Technical Director / Show Director</p></div>
+  <div class="right"><div class="clock">New York <span id="clock">--:--:--.---</span></div><a href="https://www.instagram.com/" rel="noopener">Instagram</a></div>
+</header>
+
+<style>
+#list{position:fixed;left:0;top:calc(var(--pad) + 74px);bottom:20px;width:max-content;min-width:var(--list-w);max-width:92vw;padding:0 18px 0 var(--pad);overflow-y:auto;overflow-x:hidden;z-index:3;scrollbar-width:thin}
+#list h2{margin:14px 0 2px;font:inherit;font-size:12px;color:var(--text);text-transform:uppercase;letter-spacing:.06em}
+#list h2:first-child{margin-top:0}
+#list button{display:grid;grid-template-columns:164px 215px 84px;column-gap:10px;text-align:left;white-space:nowrap;padding:0 0 0 14px;line-height:var(--row,25px);color:var(--text);letter-spacing:.03em;font-size:var(--rowfont,12px);position:relative}   /* a ledger: artist once, project, year */
+#list button.first{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+#list button.first:first-child{border-top:0;margin-top:0;padding-top:0}
+#list button .a{color:var(--pale)}
+#list button .y{color:var(--muted);text-align:right}
+#list button:hover span{color:#fff}
+#list button[aria-current="true"] span{color:var(--accent)}
+#list button[aria-current="true"].first::before{top:4px}
+#list button[aria-current="true"].first:first-child::before{top:0}
+#list button[aria-current="true"]::before{content:">";position:absolute;left:0;top:0;color:var(--accent)}
+#pick{display:none}
+.title{position:fixed;left:calc(var(--pad) + 580px);bottom:var(--pad);z-index:3;max-width:min(560px,90vw)}
+.title h2{margin:0;font-family:var(--display);font-weight:500;font-size:clamp(24px,2.6vw,40px);line-height:1.1;color:var(--accent);text-wrap:balance}
+.title p{margin:6px 0 0;color:var(--pale);letter-spacing:.03em}
+.acts{display:flex;gap:10px;margin-top:14px;min-height:30px}
+.acts button{border:1px solid var(--line);padding:5px 11px;text-transform:uppercase;letter-spacing:.06em;font-size:11px;color:var(--text)}
+.acts button:hover{border-color:var(--accent);color:var(--accent)}
+.acts button[hidden]{display:none}
+#note{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;z-index:2;text-align:center;padding:0 20px}
+</style>
+<nav id="list" aria-label="Shows"></nav>
+<select id="pick" aria-label="Choose a show"></select>
+<section class="title" aria-live="polite">
+  <h2 id="tArtist">&nbsp;</h2>
+  <p id="tSub">&nbsp;</p>
+  <div class="acts">
+    <button type="button" id="photosBtn" hidden>Photos</button>
+    <button type="button" id="modelBtn" hidden>Hide photos</button>
+  </div>
+</section>
+<p id="note" role="status"></p>
+
+<style>
+#grid{position:fixed;inset:0;z-index:1;display:none;background:#000}   /* photo wall behind the model: tiles of mixed sizes, placed by script */
+body.grid #grid{display:block}
+#grid::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,.3) 24%,rgba(0,0,0,0) 42%),linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0) 28%)}
+#grid button{position:absolute;overflow:hidden;background:#111;border:2px solid #000;opacity:0;transform:scale(.8);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.9,.3,1.1)}
+#grid button.in{opacity:1;transform:scale(1)}
+#grid img{width:100%;height:100%;object-fit:cover;display:block;filter:brightness(.42);transition:filter .25s}
+#grid button:hover img,#grid button:focus-visible img{filter:brightness(1)}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:10;display:none;align-items:center;justify-content:center}
+#lb.open{display:flex}
+#lb img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+#lb button{position:absolute;padding:14px 18px;text-transform:uppercase;letter-spacing:.06em;color:var(--text);background:rgba(0,0,0,.5)}
+#lb button:hover{color:var(--accent)}
+#lbClose{top:10px;right:10px} #lbPrev{left:10px;top:50%;transform:translateY(-50%)} #lbNext{right:10px;top:50%;transform:translateY(-50%)}
+#lbCount{position:absolute;left:16px;bottom:14px;color:var(--pale);font-variant-numeric:tabular-nums}
+@media (max-width:860px){
+  html,body{overflow:auto;height:auto}
+  #gl{position:relative;height:56vh;inset:auto}
+  .shade{display:none}
+  #labels{position:absolute;height:56vh;inset:0 0 auto 0}
+  .top{position:static}
+  #list{display:none}
+  #pick{display:block;margin:14px var(--pad) 0;width:calc(100% - 2*var(--pad));background:#000;color:var(--text);border:1px solid var(--line);padding:8px;font:inherit}
+  .title{position:static;padding:0 var(--pad) 8px}
+  #grid,body.grid #grid{position:static;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:8px var(--pad) 40px}
+  #grid::after{content:none}
+  #grid button{position:static!important;width:auto!important;height:auto!important;aspect-ratio:1;border:0}
+  #grid img{filter:none}
+  #modelBtn,#photosBtn{display:none!important}
+  #note{position:absolute;top:calc(56vh / 2 + 120px)}
+}
+</style>
+<div id="grid" aria-label="Photos of this show"></div>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Photo">
+  <img id="lbImg" alt="">
+  <span id="lbCount"></span>
+  <button type="button" id="lbPrev" aria-label="Previous photo">Prev</button>
+  <button type="button" id="lbNext" aria-label="Next photo">Next</button>
+  <button type="button" id="lbClose" aria-label="Close photo">Close</button>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
