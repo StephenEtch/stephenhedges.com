@@ -11,25 +11,42 @@ const $ = (id) => document.getElementById(id);
 const UNIT = 20;              // stored integers per metre
 const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NP = window.innerWidth > 860 ? 52000 : 22000;          // particles
+const LEAD = 0.4;                // share of a model's particles that set off for it early, while the view is still travelling
+const STRANDS = 28, THRUST = 560, ARC = 0.5, WEAVE = 0.35;   // how particles fly to a model or to the photos: strands that share a path, the push, how far the path bends, how much it weaves
+const ONLINE_SIZE = 0.5, ONLINE_GAIN = 0.75;   // particles resting on a model: how big and how bright, against a free particle at middle depth
+const SPEED = 0.5;              // how fast the drifting particles travel along the flow; 1 = the earlier speed
+const GAS = 0.13;               // strength of the soft glow under the particles; 0 = none, 0.95 = the first, heavy version
+const CLOUD_F = 1.45;            // how many cloud ribbons the landscape carries
+const GLO = 0.012, GHI = 0.075;   // how thick the particles must lie for the gas to start to glow, and to glow fully
+const gasNow = [0.13, 0.12, 0.46, 0.55, 0.7, 0.95], gasTo = [0.13, 0.12, 0.46, 0.55, 0.7, 0.95];   // the gas colour: deep edge, pale core; it eases to the world tint
 const BLOB = 58;              // width in px of the soft patch each particle uncovers
 const ART_X = 5200, ART_Y = 3600, PRJ_X = 1750, PRJ_Y = 1200;   // artists sit far apart on the canvas; one artist's shows sit close together
 const FIT_W = 0.445, FIT_H = 0.5, HN = 9000;                  // how much of the view a production fills (matched to Kid Cudi Tour 2026), and how many loose particles sketch a stage you are passing
 
 let SHOWS = [], cur = null, loadToken = 0, loading = 0;
 let worldFn = null;                                           // gives each world particle its colour: silver-blue at rest, a pale tint beside the chosen show's colour
-let gl, MAXB, HF, lprog, lloc = {}, pprog, ploc = {}, qprog, qloc = {}, hprog, hloc = {}, oprog, oloc = {}, ofbo, otex;
+let gl, MAXB, HF, lprog, lloc = {}, pprog, ploc = {}, qprog, qloc = {}, gprog, gloc = {}, hprog, hloc = {}, oprog, oloc = {}, ofbo, otex;
 let posBuf, colBuf, seedBuf, quadBuf, fbo, ftex, fw = 0, fh = 0;
 let W = 1, H = 1, dpr = 1, lastT = 0;
 let NA = NP, fAcc = 0, fN = 0, cAcc = 0;                      // how many particles are live right now: fewer if this device is struggling to keep up
 const CS = 40; let gW = 0, gH = 0, grid = null;               // the current is worked out on a coarse grid each frame and read off per particle
 let camX = 0, camY = 0, camTX = 0, camTY = 0;                // the canvas point at the middle of the view, and where it is heading
 let mx = 0, my = 0, mOn = false, drag = null;
+const BAND_PULL = 1.0, BAND_DRAG = 1.45;   // the orbit's rubber band: how hard the pointer pulls, and how quickly the swing dies down
+let oyawTo = 0, oelTo = 0, oyawV = 0, oelV = 0;
+let oyaw = 0, oel = 0;          // live orbit: how far the pointer has swung the camera round and above the model
+let lmx = 0, lmy = 0, bvx = 0, bvy = 0, bsp = 0, bnx = 0, bny = 0, brushOn = false;   // the pointer's own speed and direction, for brushing particles
 let flowX = 0, flowY = 0;                                     // how far the particles have been carried, which on a long hop is less than the canvas really moved
 const HOP = 1900, HOP_MS = 5000;                              // the longest distance a trip appears to cover, and the longest it may take
 let lineA = 0, boost = 1, form = 0, formTo = 0, mOver = false;          // form: how far the focused show has gathered, 0 loose to 1 complete
 let picked = null, hoverT = null;                             // the show chosen by a click or reached by a slow trip; nothing is picked on the home view
 let mshow = null, planned = null, departAt = 0, travel = null;      // the show particles are bound to; a trip waiting to start; the trip under way
 let lbShow = null, lbIndex = 0, lastFocus = null;
+let wallOn = false;              // the photo wall is showing in place of the model
+let linesBackAt = 0;
+let leaving = false, keepIn = 0;   // leaving: the old model's lines are fading out. keepIn: while the view travels, every gathering spot is folded into the screen
+let wallGather = false, wallHold = false, wallK = 0, wallTimers = [], wtx = null, wty = null;   // the hand-over between model and photos: particles leave the lines and pool where each photo will be
+const WALL_N = 6;                // how many photos the wall shows; a fresh random pick on every visit
 
 // one particle = a place, a speed, two random numbers, a state (0 drifting, 1 on the model, 2 over a photo) and a target
 const px = new Float32Array(NP), py = new Float32Array(NP), vx = new Float32Array(NP), vy = new Float32Array(NP);
@@ -60,21 +77,25 @@ function initGL() {
   lprog = link('attribute vec3 p;attribute vec3 c;uniform mat4 m;uniform vec3 eye;uniform float r;uniform vec3 ctr;uniform float fr;varying vec4 col;void main(){gl_Position=m*vec4(p,1.0);float d=distance(p,eye)/r;float fade=clamp(1.75-d*0.72,0.22,1.0);float out_=distance(p.xz,ctr.xz)/fr;float focus=clamp(1.0-(out_-1.1)/0.9,0.06,1.0);col=vec4(c*fade*focus,1.0);}',
     'precision mediump float;varying vec4 col;uniform float a;void main(){gl_FragColor=vec4(col.rgb*a,1.0);}');
   // particles: drawn once as wide soft patches into a hidden picture (how much to uncover), and once as small bright dots
-  pprog = link('attribute vec3 p;attribute float sd;attribute vec3 c;uniform vec2 res;uniform float size,gain,mono,side;varying vec3 col;varying float vb;void main(){gl_Position=vec4(p.x/res.x*2.0-1.0,1.0-p.y/res.y*2.0,0.0,1.0);float dz=p.z*0.5+0.5;gl_PointSize=size*mix(1.0,(0.5+0.6*sd)*(0.55+0.95*dz),1.0-mono);col=mix(c*(0.32+0.68*dz),vec3(1.0),mono)*gain;vb=smoothstep(0.1,-0.25,p.z)*(1.0-mono);if(side*p.z<0.0)gl_Position=vec4(2.0,2.0,2.0,1.0);}',
+  pprog = link(('attribute vec3 p;attribute float sd;attribute vec3 c;uniform vec2 res;uniform float size,gain,mono,side;varying vec3 col;varying float vb;void main(){gl_Position=vec4(p.x/res.x*2.0-1.0,1.0-p.y/res.y*2.0,0.0,1.0);float bnd=step(2.0,p.z);float dz=mix(p.z*0.5+0.5,0.5,bnd);float star=step(0.998,sd)*(1.0-mono)*(1.0-bnd);gl_PointSize=size*mix(1.0,(0.5+0.6*sd)*(0.55+0.95*dz)*mix(1.0,ONLINE_SIZE,bnd),1.0-mono)*(1.0+0.6*star);col=mix(c*(0.32+0.68*dz)*(1.0+0.3*star)*mix(1.0,ONLINE_GAIN,bnd),vec3(1.0,max(c.r,max(c.g,c.b)),0.0),mono)*gain;vb=smoothstep(0.1,-0.25,p.z)*(1.0-mono);if(side*p.z<0.0)gl_Position=vec4(2.0,2.0,2.0,1.0);}').replace('ONLINE_SIZE', ONLINE_SIZE.toFixed(3)).replace('ONLINE_GAIN', ONLINE_GAIN.toFixed(3)),
     'precision mediump float;varying vec3 col;varying float vb;uniform sampler2D occ;uniform vec2 fres;uniform float os;void main(){float d=length(gl_PointCoord-0.5);float a=smoothstep(0.5,0.0,d);float hid=vb*os*texture2D(occ,gl_FragCoord.xy/fres).r;gl_FragColor=vec4(col*a*a*(1.0-hid),1.0);}');   // p.z is the particle's depth, from -1 far behind to 1 right in front: near ones are bigger and brighter, and ones behind vanish where a solid face of the model covers them
   // the solid faces of the focused model (decks, screens, walls), drawn flat into a second hidden picture
   oprog = link('attribute vec3 p;uniform mat4 m;void main(){gl_Position=m*vec4(p,1.0);}', 'precision mediump float;void main(){gl_FragColor=vec4(1.0);}');
   // a photo, shown only as far as the hidden picture says particles have gathered over it
   qprog = link('attribute vec2 q;uniform vec4 rect;uniform vec2 res;varying vec2 uv;void main(){uv=q;vec2 p=rect.xy+q*rect.zw;gl_Position=vec4(p.x/res.x*2.0-1.0,1.0-p.y/res.y*2.0,0.0,1.0);}',
     'precision mediump float;varying vec2 uv;uniform sampler2D tex,mask;uniform vec2 fres;uniform float boost;void main(){float d=texture2D(mask,gl_FragCoord.xy/fres).r*boost;float m=smoothstep(0.08,0.5,d);vec2 e=min(uv,1.0-uv);float edge=smoothstep(0.0,0.03,min(e.x,e.y));gl_FragColor=vec4(texture2D(tex,uv).rgb*m*(0.25+0.75*edge),m);}');
+  // the gas: a soft glow wherever particles lie thick, deep-coloured at its thin edges and pale at its core, so the dust reads as clouds and not as loose dots
+  gprog = link('attribute vec2 q;void main(){gl_Position=vec4(q*2.0-1.0,0.0,1.0);}',
+    'precision mediump float;uniform sampler2D mask,occ;uniform vec2 fres;uniform vec3 deep,pale;uniform float k,os;void main(){vec2 u=gl_FragCoord.xy/fres;float d=texture2D(mask,u).g;float g=smoothstep(GLO,GHI,d);float core=smoothstep(GHI,GHI*2.6,d);vec3 c=mix(deep,pale,g*g)*g*(0.55+0.45*g)+pale*core*0.35;gl_FragColor=vec4(c*k*(1.0-os*texture2D(occ,u).r),1.0);}'.replace(/GLO/g, GLO.toFixed(3)).replace(/GHI/g, GHI.toFixed(3)));
   // a stage you are passing: a loose, shimmering cloud of particles in its shape, not yet pulled tight
   hprog = link('attribute vec3 p;attribute vec3 c;attribute float sd;uniform mat4 m;uniform vec3 ctr;uniform float fr,t,amp,size,a;varying vec3 col;void main(){vec3 q=p+amp*(0.25+sd)*vec3(sin(t*0.5+sd*40.0),sin(t*0.43+sd*71.0),cos(t*0.37+sd*23.0));gl_Position=m*vec4(q,1.0);gl_PointSize=size*(0.6+sd);float out_=distance(p.xz,ctr.xz)/fr;float focus=clamp(1.0-(out_-1.1)/0.9,0.06,1.0);col=c*a*focus;}',
     'precision mediump float;varying vec3 col;void main(){float d=length(gl_PointCoord-0.5);float a=smoothstep(0.5,0.0,d);gl_FragColor=vec4(col*a*a,1.0);}');
-  if (!lprog || !pprog || !qprog || !hprog || !oprog) return false;
+  if (!lprog || !pprog || !qprog || !hprog || !oprog || !gprog) return false;
   oloc = names(oprog, ['p'], ['m']);
   hloc = names(hprog, ['p', 'c', 'sd'], ['m', 'ctr', 'fr', 't', 'amp', 'size', 'a']);
   lloc = names(lprog, ['p', 'c'], ['m', 'eye', 'r', 'ctr', 'fr', 'a']);
   ploc = names(pprog, ['p', 'sd', 'c'], ['res', 'size', 'gain', 'mono', 'occ', 'fres', 'os', 'side']);
+  gloc = names(gprog, ['q'], ['mask', 'occ', 'fres', 'deep', 'pale', 'k', 'os']);
   qloc = names(qprog, ['q'], ['rect', 'res', 'tex', 'mask', 'fres', 'boost']);
   posBuf = gl.createBuffer(); colBuf = gl.createBuffer(); seedBuf = gl.createBuffer(); quadBuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -117,7 +138,7 @@ function layout() {
     list.forEach((s, j) => { s.x = ax + (n > 1 ? (j % 2 - 0.5) * PRJ_X : 0) + (Math.random() - 0.5) * 240; s.y = ay + (Math.floor(j / 2) - (rows - 1) / 2) * PRJ_Y + (Math.random() - 0.5) * 160; });
   }
   SHOWS.forEach((s) => {
-    s.ph = s.photos.map((p, k) => {
+    s.ph = [].map((p, k) => {          // photos no longer sit on the canvas: they have their own wall (see buildWall)
       const w = 170 + Math.random() * Math.random() * 380, h = w * p.h / p.w, a = (k / s.photos.length + Math.random() * 0.08) * 6.2832, d = keepY + 90 + Math.random() * 200;
       return { i: k, w, h, cx: s.x + Math.cos(a) * d * 1.5, cy: s.y + Math.sin(a) * d * 0.72, tex: null, ready: false };
     });
@@ -144,7 +165,7 @@ function loadPhotos(s) {
 
 /* ---------- particles ---------- */
 function seedParticles() {
-  for (let i = 0; i < NP; i++) { colArr[i * 3] = colArr[i * 3 + 1] = colArr[i * 3 + 2] = 0; px[i] = Math.random() * (W + 120) - 60; py[i] = Math.random() * (H + 120) - 60; s1[i] = Math.random(); s2[i] = Math.random(); sd[i] = Math.random(); order[i] = i; const q = Math.random() * 2 - 1, band = Math.random(); lvl[i] = band < 0.42 ? 99 : [-0.55, 0.05, 0.6][i % 3] + Math.sign(q) * Math.pow(Math.abs(q), 2.2) * 0.2; }
+  for (let i = 0; i < NP; i++) { colArr[i * 3] = colArr[i * 3 + 1] = colArr[i * 3 + 2] = 0; px[i] = Math.random() * (W + 120) - 60; py[i] = Math.random() * (H + 120) - 60; s1[i] = Math.random(); s2[i] = Math.random(); sd[i] = Math.random(); order[i] = i; const q = Math.random() * 2 - 1, band = Math.random(); lvl[i] = band < 0.24 ? 99 : [-0.55, 0.05, 0.6][i % 3] + Math.sign(q) * Math.pow(Math.abs(q), 2.2) * 0.2; }
   for (let i = NP - 1; i > 0; i--) { const r = Math.floor(Math.random() * (i + 1)), x = order[i]; order[i] = order[r]; order[r] = x; }
   gl.bindBuffer(gl.ARRAY_BUFFER, seedBuf); gl.bufferData(gl.ARRAY_BUFFER, sd, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, colBuf); gl.bufferData(gl.ARRAY_BUFFER, colArr, gl.DYNAMIC_DRAW);
@@ -163,7 +184,7 @@ function recolour() {
 function focusOn(show) {
   // make a show the current one: the list highlight, the title and the world tint follow it
   if (cur === show) return; cur = show; mark(show);
-  if (show) { const tint = worldTint(show.color); worldFn = (i) => tint(0.5 + 0.32 * s2[i]); } else worldFn = null;
+  if (show) { const tint = worldTint(show.color); worldFn = (i) => tint(0.5 + 0.32 * s2[i]); const a = tint(0.3), b = tint(0.72); gasTo.splice(0, 6, a[0], a[1], a[2], b[0], b[1], b[2]); } else { worldFn = null; gasTo.splice(0, 6, 0.13, 0.12, 0.46, 0.55, 0.7, 0.95); }
   recolour();
 }
 
@@ -262,7 +283,9 @@ function cancelTrip() {
 
 function modelMatrix(show, now) {
   // Each model keeps its own slow-turning 3D view, shrunk and slid to its spot on the canvas.
-  const yaw = reduced ? 0.25 : Math.sin(now / 5200 + show.x * 0.001) * 0.45, el = 0.2, aspect = W / H, fov = 0.62, dist = show.r * 3.4, t = show.t;
+  // The orbit is live: the pointer's place on the screen swings the camera round the model (left and right) and lifts or lowers it.
+  const yaw = reduced ? 0.25 : Math.sin(now / 5200 + show.x * 0.001) * 0.16 + oyaw, el = 0.2 + oel,   // a small idle sway, plus the live orbit steered by the pointer
+     aspect = W / H, fov = 0.62, dist = show.r * 3.4, t = show.t;
   const eye = [t[0] + dist * Math.sin(yaw) * Math.cos(el), t[1] + dist * Math.sin(el), t[2] + dist * Math.cos(yaw) * Math.cos(el)];
   const m = mul(perspective(fov, aspect, dist * 0.02, dist * 8), lookAt(eye, [t[0], t[1] * 0.9, t[2]]));
   // every production is scaled to fill the same share of the view, and centred on its own middle
@@ -277,10 +300,22 @@ function step(dt, now, mm) {
   if (travel) { const k = Math.min(1, (now - travel.t0) / travel.dur), e = k * k * k * (k * (k * 6 - 15) + 10); nx = travel.x0 + (travel.x1 - travel.x0) * e; ny = travel.y0 + (travel.y1 - travel.y0) * e; camTX = nx; camTY = ny; if (k >= 1) { if (travel.slow) picked = travel.to; travel = null; } }
   else { const ez = reduced ? 1 : Math.min(1, dt * 2.4); nx = camX + (camTX - camX) * ez; ny = camY + (camTY - camY) * ez; }
   const dx = (nx - camX) * pf, dy = (ny - camY) * pf; camX = nx; camY = ny; flowX += dx; flowY += dy;          // particles are carried only the apparent distance
+  { // how fast and which way the pointer is moving, smoothed; capped so a quick flick is still a gentle brush
+    const ok = mOn && !drag && !reduced && dt > 0, rx = ok ? (mx - lmx) / dt : 0, ry = ok ? (my - lmy) / dt : 0, e = Math.min(1, dt * 9); lmx = mx; lmy = my;
+    bvx += (rx - bvx) * e; bvy += (ry - bvy) * e; bsp = Math.hypot(bvx, bvy); if (bsp > 520) { bvx *= 520 / bsp; bvy *= 520 / bsp; bsp = 520; }
+    // live orbit: pointer left/right of the middle swings the camera up to about 50 degrees either way; up/down raises or lowers it.
+    // The pointer steers the orbit wherever it is on the page, the show list included. Off the page, mid-drag or on touch, the camera holds where it is.
+    if (mOn && !drag && !reduced && W > 0) { oyawTo = (mx / W - 0.5) * 1.75; oelTo = Math.max(-0.14, Math.min(0.34, (0.5 - my / H) * 0.6 + 0.04)); /* pointer high on the page lifts the camera; pointer low drops it */ }
+    // The model is on a rubber band, not a rod: the pointer pulls on a soft spring and the model, which has weight, swings after it,
+    // runs a little past, and settles. Moving the pointer away leaves it to coast to where it was last pulled.
+    if (!reduced) { const h = Math.min(dt, 0.033); oyawV += ((oyawTo - oyaw) * BAND_PULL - oyawV * BAND_DRAG) * h; oyaw += oyawV * h; oelV += ((oelTo - oel) * BAND_PULL - oelV * BAND_DRAG) * h; oel += oelV * h; }
+    brushOn = bsp > 4; if (brushOn) { bnx = bvx / bsp; bny = bvy / bsp; } }
+  keepIn += ((travel || planned ? 1 : 0) - keepIn) * Math.min(1, dt * (travel || planned ? 6 : 1.1));          // on arrival the fold eases out and the model opens to its true shape
+  const kin = keepIn > 0.004 ? keepIn : 0, hw = W / 2, hh = H / 2, kax = 0.35 * hw, kmx = 0.6 * hw, kay = 0.35 * hh, kmy = 0.6 * hh;
   const [bx, by] = mshow ? place(mshow) : [0, 0];
   const t = reduced ? 0 : now / 1000, vx0 = viewX(), hy = H / 2;
   if (t3 && mm) { const m = mm.m; for (let p = 0, K = t3.length / 3; p < K; p++) { const x = t3[p * 3], y = t3[p * 3 + 1], z = t3[p * 3 + 2], w = m[3] * x + m[7] * y + m[11] * z + m[15]; proj[p * 2] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * W; proj[p * 2 + 1] = (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * H; } }
-  const k1 = 0.0021, k2 = 0.0027, k3 = 0.0034, k4 = 0.0061, k5 = 0.0053, S = reduced ? 0 : 8500, relax = Math.min(1, dt * 1.3), cr = Math.min(1, dt * 0.9), orb = reduced ? 0 : 20 + 36 * form;
+  const k1 = 0.0021, k2 = 0.0027, k3 = 0.0034, k4 = 0.0061, k5 = 0.0053, S = reduced ? 0 : 8500 * SPEED, relax = Math.min(1, dt * 1.3), cr = Math.min(1, dt * 0.9), orb = reduced ? 0 : 20 * SPEED + 36 * form;
   // One smooth, slowly changing landscape of hills and hollows. Particles travel along its contour lines, like water round a hill.
   // It is worked out once per frame at grid points 40 px apart; each particle reads its height and slope from the four points around it.
   const nW = Math.ceil((W + 160) / CS) + 2, nH = Math.ceil((H + 160) / CS) + 2; if (nW !== gW || nH !== gH) { gW = nW; gH = nH; grid = new Float32Array(nW * nH * 3); }
@@ -297,37 +332,56 @@ function step(dt, now, mm) {
     // Every drifting particle is on a slow loop in depth: it swells and brightens as it comes forward, shrinks and dims as it goes back,
     // and while it is at the back it passes behind photos and behind the solid faces of the model.
     const zz = Math.sin(s2[i] * 6.2832 + t * (0.14 + 0.2 * sd[i]));
-    const free = st[i] === 0 || s1[i] >= form, dep = free ? 0.3 + 0.7 * sd[i] : 1;
+    let landed = false; const free = st[i] === 0 || s1[i] >= form, dep = free ? 0.3 + 0.7 * sd[i] : 1;
     let x = px[i] - dx * dep, y = py[i] - dy * dep;
     let u = (x + 80) / CS, v = (y + 80) / CS; u = u < 0 ? 0 : u > gx1 ? gx1 : u; v = v < 0 ? 0 : v > gy1 ? gy1 : v;
     const iu = u | 0, iv = v | 0, fu = u - iu, fv = v - iv, o = (iv * gW + iu) * 3, w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
     const psi = grid[o] * w00 + grid[o + 3] * w10 + grid[o + row] * w01 + grid[o + row + 3] * w11, gx = grid[o + 1] * w00 + grid[o + 4] * w10 + grid[o + row + 1] * w01 + grid[o + row + 4] * w11, gy = grid[o + 2] * w00 + grid[o + 5] * w10 + grid[o + row + 2] * w01 + grid[o + row + 5] * w11;
     const sp = S * (0.45 + s1[i]), fx = gy * sp, fy = -gx * sp;
+    // Clouds: the landscape's contour lines are lit as long winding ribbons with bright cores, and the ground between them is left nearly dark.
+    // A particle is bright while it is inside a ribbon and fades as it drifts out, so the dust reads as gas clouds with empty space between them.
+    const pf1 = psi * CLOUD_F, fr1 = pf1 - Math.floor(pf1), tri = fr1 < 0.5 ? 1 - 2 * fr1 : 2 * fr1 - 1, bg = 0.5 + 0.42 * psi, big = bg < 0.12 ? 0.12 : bg > 1 ? 1 : bg;
+    let nb = 0.05 + 1.3 * tri * tri * (0.4 + 0.6 * big); if (sd[i] > 0.998 && nb < 0.5) nb = 0.5;          // a few lone stars stay lit in the dark
     if (free) {
       // Each particle also has a home contour and is eased onto it. Most share a few heights, so they gather into long winding bands
       // with soft edges, like the arms of a nebula, while the rest drift freely and fill the dark between.
-      const lv = lvl[i], pl = lv > 50 ? 0 : -0.28 * (psi - lv) / (gx * gx + gy * gy + 7e-6); let ux = fx + gx * pl, uy = fy + gy * pl;          // the pull fades on flat ground, so nothing piles up on a hilltop
+      const lv = lvl[i], pl = lv > 50 ? 0 : -0.36 * (psi - lv) / (gx * gx + gy * gy + 7e-6); let ux = fx + gx * pl, uy = fy + gy * pl;          // the pull fades on flat ground, so nothing piles up on a hilltop
       const pm = Math.hypot(ux - fx, uy - fy); if (pm > 45) { ux = fx + (ux - fx) * 45 / pm; uy = fy + (uy - fy) * 45 / pm; }
-      if (mOn) {
-        // The mouse is a soft centre of gravity for the whole screen: particles swing around it in a wide, slow orbit.
-        // They are steered sideways, not inward, and are pushed out of the middle, so they never reach it or pile up on it.
-        const ex = x - mx, ey = y - my, r2 = ex * ex + ey * ey + 1, r = Math.sqrt(r2), w = 0.5 + s2[i];
-        const swirl = 4200 * w * r / (r2 + 22500), radial = 12 * Math.exp(-r2 / 3000) - 1200 * r / (r2 + 160000);          // a slow nudge, never a rush
-        ux += (-ey * swirl + ex * radial) / r; uy += (ex * swirl + ey * radial) / r;
+      if (brushOn) {
+        // The pointer brushes the particles like a hand across sand: those within about 120 px are carried a short way in the direction it moves and
+        // eased apart to either side. A still pointer does nothing, and the brushed trail slowly drifts back into the clouds.
+        const ex = x - mx, ey = y - my, r2 = ex * ex + ey * ey;
+        if (r2 < 32400) { const g = Math.exp(-r2 / 6000) * (0.6 + 0.8 * s2[i]), side = (ex * bny + ey * -bnx) > 0 ? 1 : -1; ux += (bvx * 0.68 + bny * side * bsp * 0.1) * g; uy += (bvy * 0.68 - bnx * side * bsp * 0.1) * g; }
       }
       ux -= orb * zz;                                              // the slow orbit: particles in front slide one way, those behind slide back the other
       vx[i] += (ux - vx[i]) * relax; vy[i] += (uy - vy[i]) * relax;
     } else {
-      let gx, gy; if (st[i] === 1) { gx = proj[ti[i] * 2]; gy = proj[ti[i] * 2 + 1]; } else { gx = twx[i] + bx + Math.sin(t * 0.6 + s1[i] * 40) * 7; gy = twy[i] + by + Math.cos(t * 0.5 + s2[i] * 40) * 7; }
-      const k = 1.6 + 4 * s2[i] * s2[i];                         // they are drawn in gently, some more slowly than others
-      vx[i] += ((gx - x) * k - vx[i] * 3.2 + fx * 0.8) * dt; vy[i] += ((gy - y) * k - vy[i] * 3.2 + fy * 0.8) * dt;
+      let gx, gy; if (st[i] === 1) { if (wallGather) { gx = wtx[i]; gy = wty[i]; } else { gx = proj[ti[i] * 2]; gy = proj[ti[i] * 2 + 1];
+        if (kin) {          // A spot that is off screen is folded back inside it, nearer the edge the further away it really is. So particles never fly out of view:
+          // they gather on the side the show is coming from, as a small distant cluster that grows and opens out as the view arrives.
+          let d = gx - hw, a = d < 0 ? -d : d; if (a > kax) { const f = kax + kmx * (1 - 1 / (1 + (a - kax) / 700)); gx += ((d < 0 ? hw - f : hw + f) - gx) * kin; }
+          d = gy - hh; a = d < 0 ? -d : d; if (a > kay) { const f = kay + kmy * (1 - 1 / (1 + (a - kay) / 700)); gy += ((d < 0 ? hh - f : hh + f) - gy) * kin; }
+        } } } else { gx = twx[i] + bx + Math.sin(t * 0.6 + s1[i] * 40) * 7; gy = twy[i] + by + Math.cos(t * 0.5 + s2[i] * 40) * 7; }
+      const ex = gx - x, ey = gy - y, e2 = ex * ex + ey * ey; landed = e2 < 1600;
+      if (landed) {
+        const k = 1.6 + 4 * s2[i] * s2[i];                         // close in, they settle gently onto their spot, some more slowly than others
+        vx[i] += (ex * k - vx[i] * 3.2 + fx * 0.8) * dt; vy[i] += (ey * k - vy[i] * 3.2 + fy * 0.8) * dt;
+      } else {
+        // Further out they fly under thrust and carry their weight: a steady push toward the spot, a sideways push that bends the path into a long arc,
+        // and a slow weave shared by each strand of particles, so strands travel together like tendrils winding through space and spiral in to land.
+        const dist = Math.sqrt(e2), ax = ex / dist, ay = ey / dist, strand = (s1[i] * 997 | 0) % STRANDS, ph = strand * 2.399, sgn = strand & 1 ? 1 : -1;
+        const far = dist > 460 ? 1 : (dist - 40) / 420, thrust = (dist * 2 < THRUST ? dist * 2 : THRUST) * (0.7 + 0.6 * s2[i]);
+        const reach = dist > 460 ? Math.sqrt(dist / 460) : 1;          // the further there is to go, the wider the sweep; it still stays under what would hold an orbit
+        const lat = (sgn * ARC + WEAVE * Math.sin(dist * 0.013 + ph + t * 1.5)) * far * reach * thrust, damp = 1.15 + 2.05 * (1 - far);          // the sideways push is kept below what would hold a particle in orbit, so every path spirals in and lands
+        vx[i] += (ax * thrust - ay * lat - vx[i] * damp + fx * 0.5) * dt; vy[i] += (ay * thrust + ax * lat - vy[i] * damp + fy * 0.5) * dt;
+      }
     }
     x += vx[i] * dt; y += vy[i] * dt;
     // A drifter that leaves one edge comes back on the other, a little way inside and at rest. Without that, one pushed out by the pointer's swirl at an edge
     // landed exactly on the far edge, was carried straight out again, and flickered between top and bottom many times a second.
     if (free) { if (x < -60 || x > W + 60) { const m = W + 60; x = ((x + 30) % m + m) % m - 30; vx[i] = vy[i] = 0; } if (y < -60 || y > H + 60) { const m = H + 60; y = ((y + 30) % m + m) % m - 30; vx[i] = vy[i] = 0; } }   // drifters that leave one edge come back on the other, so the page is never empty
-    px[i] = x; py[i] = y; posArr[i * 3] = x; posArr[i * 3 + 1] = y; posArr[i * 3 + 2] = free ? zz : 1;
-    const j = i * 3, tc = free ? wcol : tcol; colArr[j] += (tc[j] - colArr[j]) * cr; colArr[j + 1] += (tc[j + 1] - colArr[j + 1]) * cr; colArr[j + 2] += (tc[j + 2] - colArr[j + 2]) * cr;   // colours melt from one to the next
+    px[i] = x; py[i] = y; posArr[i * 3] = x; posArr[i * 3 + 1] = y; posArr[i * 3 + 2] = free ? zz : wallGather || !landed ? 1 : 3;          // in flight a particle is full size and bright, so the arcs read clearly; once landed it is drawn small          // 3 marks a particle that is sitting on the model: drawn small, so the drawn lines stay fine
+    const j = i * 3, tc = free ? wcol : tcol, tb = free ? nb : 1; colArr[j] += (tc[j] * tb - colArr[j]) * cr; colArr[j + 1] += (tc[j + 1] * tb - colArr[j + 1]) * cr; colArr[j + 2] += (tc[j + 2] * tb - colArr[j + 2]) * cr;   // colours melt from one to the next
   }
 }
 
@@ -338,26 +392,28 @@ function frame(now) {
   resize();
   // Going to a show: the old model dissolves first, then the view glides over, and only on arrival does the new one start to gather.
   if (planned && now >= departAt) { startTrip(planned, false, now); planned = null; }
-  // The mouse never moves the view: only dragging, scrolling or choosing a show does. It still decides which show gathers.
+  // The mouse never moves the view and never chooses a show: only dragging, scrolling or choosing a show from the list does.
   // The top-left block that holds the name and the show list is a dead zone for the pointer.
   const lr = $('list').getBoundingClientRect(), cr0 = $('gl').getBoundingClientRect(), dead = window.innerWidth > 860 && mx < lr.right - cr0.left + 16 && my < lr.bottom - cr0.top + 16;
-  const roam = mOn && !dead && mOver && !drag && !travel && !planned && !$('lb').classList.contains('open');
+  const roam = false;          // the pointer no longer chooses a show: a show gathers only when it is chosen from the list
   // Which show is in focus, and how far it should gather. On a trip it is the destination, gathering just before arrival.
   // With the mouse on the canvas it is the show nearest the pointer: the closer the pointer, the more of it gathers; move away and it dissolves.
   if (!roam && !travel && !planned && cur !== picked) focusOn(picked);          // with the pointer off the canvas only a picked show stays highlighted; on the home view that is none
   let focus = cur, want = cur ? 1 : 0;
-  if (travel || planned) want = travel && (now - travel.t0) / travel.dur > 0.78 ? 1 : 0;
+  // On a trip the destination does not wait for arrival: soon after setting off, a first wave of particles on screen is called toward it and sweeps ahead
+  // in long arcs, so the move reads as a current carrying you there. The rest gather as the view arrives.
+  if (travel || planned) { const u = travel ? (now - travel.t0) / travel.dur : 0; want = u > 0.7 ? 1 : u > 0.06 ? LEAD : 0; }
   else if (roam) {
     let best = null, bd = 1e9; for (const q of SHOWS) { const [qx, qy] = place(q), d = Math.hypot((qx - mx) * 0.8, qy - my); if (d < bd) { bd = d; best = q; } }
     if (bd < 760) { focus = best; const u = Math.min(1, Math.max(0, (bd - 300) / 460)); want = 1 - u * u * (3 - 2 * u); focusOn(best); } else { focusOn(picked); focus = picked; want = picked ? 1 : 0; }          // far from every show, nothing is highlighted unless one was picked
   }
   if (focus && !focus.m && !focus.mp) loadModel(focus).catch(() => { $('note').textContent = 'This model did not load. Choose the show again to retry.'; });
-  if (mshow !== focus || !t3) { formTo = 0; if (form < 0.04) { if (focus && focus.m) bind(focus); else if (!focus && t3) release(); } } else formTo = want;
+  if (mshow !== focus || !t3) { formTo = 0; if (form < 0.04 && (!leaving || lineA < 0.06)) { leaving = false; if (focus && focus.m) bind(focus); else if (!focus && t3) release(); } } else formTo = wallOn && !wallHold ? 0 : want;          // while the photo wall is up, the model lets go
   form = formTo > form ? Math.min(formTo, form + dt * 0.42) : Math.max(formTo, form - dt * 0.8);
   if (reduced) form = formTo;
   const mm = mshow && mshow.m ? modelMatrix(mshow, now) : null;
   step(dt, now, mm);
-  lineA += (Math.max(0, (form - 0.7) / 0.3) - lineA) * Math.min(1, dt * 1.6); boost += ((t3 ? 1.6 + 8.4 * form : 1.6) - boost) * Math.min(1, dt * 0.8);
+  lineA += (Math.max(0, (form - 0.7) / 0.3) - lineA) * Math.min(1, dt * (leaving ? 4.5 : 1.6)); boost += ((t3 ? 1.6 + 8.4 * form : 1.6) - boost) * Math.min(1, dt * 0.8);
 
   gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, posArr);
   gl.bindBuffer(gl.ARRAY_BUFFER, colBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, colArr);
@@ -383,6 +439,16 @@ function frame(now) {
   }
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, otex); gl.activeTexture(gl.TEXTURE0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, $('gl').width, $('gl').height); gl.clear(gl.COLOR_BUFFER_BIT);
+
+  // 1c. the gas, under everything: it glows where the particles are thick and stays dark in the gaps between the clouds
+  if (GAS > 0) { const e = Math.min(1, dt * 0.9); for (let k = 0; k < 6; k++) gasNow[k] += (gasTo[k] - gasNow[k]) * e;
+    gl.useProgram(gprog); gl.enable(gl.BLEND); if (MAXB) gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); gl.enableVertexAttribArray(gloc.q); gl.vertexAttribPointer(gloc.q, 2, gl.FLOAT, false, 0, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ftex); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(gloc.mask, 1); gl.uniform1i(gloc.occ, 2); gl.uniform2f(gloc.fres, $('gl').width, $('gl').height);
+    gl.uniform3f(gloc.deep, gasNow[0], gasNow[1], gasNow[2]); gl.uniform3f(gloc.pale, gasNow[3], gasNow[4], gasNow[5]);
+    gl.uniform1f(gloc.k, GAS * (1 - 0.6 * form)); gl.uniform1f(gloc.os, solid ? Math.min(1, form * 1.4) : 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disableVertexAttribArray(gloc.q); }
 
   // 2. the particles at the back, hidden where a solid face of the focused model covers them
   points(3.2 * dpr, 0.8, 0, solid ? Math.min(1, form * 1.4) : 0, -1);
@@ -428,7 +494,8 @@ function frame(now) {
   gl.enableVertexAttribArray(lloc.p); gl.enableVertexAttribArray(lloc.c);
   for (const [s, q] of seen) {
     if (s !== mshow || lineA < 0.01) continue;          // only the focused model draws its lines; drawing every passing stage's full line set was costly
-    const al = lineA * lineA;
+    { const hide = wallOn || now < linesBackAt; wallK += ((hide ? 1 : 0) - wallK) * Math.min(1, dt * (hide ? 3.2 : 0.9)); } const al = lineA * lineA * (1 - wallK) * (1 - wallK);          // the drawn lines fade as the photos take over
+    if (al < 0.004) continue;
     gl.bindBuffer(gl.ARRAY_BUFFER, s.m.buf); gl.vertexAttribPointer(lloc.p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(lloc.c, 3, gl.FLOAT, false, 24, 12);
     gl.uniformMatrix4fv(lloc.m, false, new Float32Array(q.m)); gl.uniform3fv(lloc.eye, new Float32Array(q.eye)); gl.uniform1f(lloc.r, q.dist); gl.uniform1f(lloc.a, al);
     gl.uniform3fv(lloc.ctr, new Float32Array(s.t)); gl.uniform1f(lloc.fr, s.r);          // lines far from the stage fade out
@@ -443,8 +510,8 @@ function frame(now) {
 /* ---------- shows, list, title ---------- */
 function buildList() {
   // A ledger: each artist named once, a thin rule between artists, then one line per project with its year in a column of its own.
-  const nav = $('list'), pick = $('pick'); nav.textContent = ''; pick.textContent = '';
-  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Choose a show'; pick.appendChild(o0);
+  const nav = $('list'), ml = $('mlist'); nav.textContent = ''; ml.textContent = '';
+  let group = null;          // phone list: one row per artist that opens to its shows
   let last = null;
   for (const s of SHOWS) {
     const m = /^(.*?)(?:\s*-\s*)?((?:19|20)\d\d(?:\s*\/\s*(?:19|20)\d\d)?)$/.exec(s.title);          // a year, or "2023 / 2024", at the end of the name
@@ -454,9 +521,17 @@ function buildList() {
     if (s.artist !== last) b.className = 'first';
     for (const [cls, text] of [['a', s.artist !== last ? s.artist : ''], ['p', name], ['y', year]]) { const sp = document.createElement('span'); sp.className = cls; sp.textContent = text; b.appendChild(sp); }
     b.addEventListener('click', () => open(s.id)); nav.appendChild(b); last = s.artist;
-    const o = document.createElement('option'); o.value = s.id; o.textContent = s.artist + ' - ' + s.title; pick.appendChild(o);
+    if (s.artist !== group?.artist) {
+      const head = document.createElement('button'), box = document.createElement('div'); head.type = 'button'; head.className = 'art'; head.setAttribute('aria-expanded', 'false'); box.className = 'shows';
+      const nm = document.createElement('span'), ct = document.createElement('i'); nm.textContent = s.artist; head.append(nm, ct); ml.append(head, box);
+      const g = group = { artist: s.artist, head, box, ct, ids: [] };
+      // an artist with one show goes straight to it; otherwise the row opens and closes, one artist at a time
+      head.addEventListener('click', () => { if (g.ids.length === 1) return open(g.ids[0]); const was = head.getAttribute('aria-expanded') === 'true'; ml.querySelectorAll('.art').forEach((h) => h.setAttribute('aria-expanded', 'false')); head.setAttribute('aria-expanded', was ? 'false' : 'true'); });
+    }
+    { const r = document.createElement('button'), a = document.createElement('span'), y = document.createElement('span'); r.type = 'button'; r.dataset.id = s.id; a.textContent = name; y.textContent = year; r.append(a, y); r.addEventListener('click', () => open(s.id)); group.box.appendChild(r); group.ids.push(s.id); group.ct.textContent = group.ids.length; }
   }
-  pick.addEventListener('change', () => (pick.value ? open(pick.value) : home()));
+  $('backBtn').addEventListener('click', home);
+  $('photosBtn').addEventListener('click', () => setWall(true)); $('modelBtn').addEventListener('click', () => setWall(false)); window.addEventListener('resize', layWall);
   fitList(); window.addEventListener('resize', fitList);
 }
 
@@ -469,31 +544,89 @@ function fitList() {
 
 function mark(show) {
   document.querySelectorAll('#list button').forEach((b) => b.setAttribute('aria-current', show && b.dataset.id === show.id ? 'true' : 'false'));
-  $('pick').value = show ? show.id : '';
+  document.body.classList.toggle('show', !!show); document.body.classList.toggle('hasphotos', !!(show && show.photos.length));          // on a phone the artist list gives way to the show, with a way back
   $('tArtist').textContent = show ? show.artist : '\u00a0'; $('tSub').textContent = show ? show.title + (show.role ? ' / ' + show.role : '') : '\u00a0';
+  // credit whoever took the show's photos, by name, under the show's title
+  const who = show ? [...new Set(show.photos.map((p) => p.credit).filter(Boolean))] : [], tc = $('tCredit');
+  tc.hidden = !who.length; tc.textContent = who.length ? (show.photos.length > 1 ? 'Photos: ' : 'Photo: ') + who.join(', ') : '';          // a quiet line in the corner of the page
   $('note').textContent = '';
 }
 
 function home() {
   // let go of the current show; the canvas stays where it is
-  loadToken++; planned = null; travel = null; picked = null; if (cur) focusOn(null); else mark(null);
+  setWall(false, true); loadToken++; planned = null; travel = null; picked = null; if (cur) focusOn(null); else mark(null);
   try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* hash is a convenience only */ }
 }
 
 function open(id) {
   const show = SHOWS.find((s) => s.id === id); if (!show) return home();
+  if (picked !== show) setWall(false, true);          // a new show starts on its model
+  if (mshow && mshow !== show && t3) { st.fill(0); form = 0; leaving = true; }          // the old model's particles let go where they are and stay in view; only its drawn lines ride away, fading
   ++loadToken; clearTimeout(hoverT); picked = show; travel = null; focusOn(show);                     // the world takes the new show's tint at once; the old model starts to dissolve
-  try { if (location.hash.slice(1) !== show.id) history.replaceState(null, '', '#' + show.id); } catch (e) { /* hash is a convenience only */ }
+  try { if (location.hash.slice(1) !== show.id) history[location.hash ? 'replaceState' : 'pushState'](null, '', '#' + show.id); } catch (e) { /* hash is a convenience only */ }          // from the list, the phone's own Back returns to the list
   if (!gl) return;
   planned = show; departAt = performance.now() + (reduced ? 0 : 300);          // the view sets off almost at once
+}
+
+/* ---------- the photo wall ---------- */
+// A show with photos gets a Model / Photos switch. Photos lets the model dissolve and shows a clean wall of up to six photos,
+// picked at random from the show's set on each visit, so the page is a little different every time.
+function picks(show) {
+  if (!show.pick) { const idx = show.photos.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [idx[i], idx[k]] = [idx[k], idx[i]]; } show.pick = idx.slice(0, WALL_N); }
+  return show.pick;
+}
+function layWall() {
+  // Rows of photos justified to the box: every way of splitting the photos into up to three rows is tried, and the one that fills the box best wins.
+  const box = $('wall'), show = picked; if (!show || !wallOn) return;
+  const set = picks(show), n = set.length, BW = box.clientWidth, BH = box.clientHeight, G = 8, ar = set.map((i) => show.photos[i].w / show.photos[i].h);
+  let best = null;
+  const tryRows = (rows) => {
+    const hs = rows.map((r) => (BW - G * (r.length - 1)) / r.reduce((t, k) => t + ar[k], 0)); let tot = hs.reduce((t, h) => t + h, 0) + G * (rows.length - 1);
+    const sc = Math.min(1, BH / tot), area = rows.reduce((t, r, q) => t + r.reduce((u, k) => u + ar[k] * hs[q] * sc * hs[q] * sc, 0), 0);
+    const even = Math.min(...hs) / Math.max(...hs);          // rows of similar height look calmer
+    if (!best || area * (0.6 + 0.4 * even) > best.score) best = { rows, hs, sc, score: area * (0.6 + 0.4 * even) };
+  };
+  const all = [...Array(n).keys()];
+  for (let a = 1; a <= n; a++) { tryRows([all.slice(0, a), all.slice(a)].filter((r) => r.length)); for (let b = a + 1; b < n; b++) tryRows([all.slice(0, a), all.slice(a, b), all.slice(b)]); }
+  const { rows, hs, sc } = best, H = rows.reduce((t, r, q) => t + hs[q] * sc, 0) + G * (rows.length - 1); let y = Math.max(0, (BH - H) / 2);
+  rows.forEach((r, q) => { const h = hs[q] * sc, w = r.reduce((t, k) => t + ar[k] * h, 0) + G * (r.length - 1); let x = (BW - w) / 2; for (const k of r) { const b = box.children[k]; b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.width = ar[k] * h + 'px'; b.style.height = h + 'px'; x += ar[k] * h + G; } y += h + G; });
+}
+function setWall(on, instant) {
+  // Model -> Photos: the particles on the model's lines let go and pool where each photo is about to be; the photos then come up through them
+  // and the particles drift off. Photos -> Model: the photos fade slowly while the model gathers again out of the drifting particles.
+  const show = picked, box = $('wall'), was = wallOn, want = !!(on && show && show.photos.length);
+  wallTimers.forEach(clearTimeout); wallTimers = []; if (instant) linesBackAt = 0; const later = (f, ms) => wallTimers.push(setTimeout(f, reduced || instant ? 0 : ms));
+  $('photosBtn').setAttribute('aria-pressed', want ? 'true' : 'false'); $('modelBtn').setAttribute('aria-pressed', want ? 'false' : 'true');
+  if (want === was && !instant) return;
+  const spots = () => {          // one spot per model particle, somewhere inside one of the photos, bigger photos getting more
+    const rs = [...box.children].map((b) => b.getBoundingClientRect()), areas = rs.map((r) => r.width * r.height), sum = areas.reduce((a, b) => a + b, 0); if (!rs.length || !sum) return false;
+    if (!wtx) { wtx = new Float32Array(NP); wty = new Float32Array(NP); }
+    for (let i = 0; i < NP; i++) { if (st[i] !== 1) continue; let u = Math.random() * sum, k = 0; while (k < areas.length - 1 && u > areas[k]) { u -= areas[k]; k++; } wtx[i] = rs[k].left + Math.random() * rs[k].width; wty[i] = rs[k].top + Math.random() * rs[k].height; }
+    return true;
+  };
+  if (want) {
+    wallOn = true; document.body.classList.add('wall'); box.textContent = '';
+    picks(show).forEach((pi, k) => {
+      const b = document.createElement('button'), im = document.createElement('img'); b.type = 'button'; b.setAttribute('aria-label', 'Photo ' + (k + 1) + (show.photos[pi].credit ? ', by ' + show.photos[pi].credit : '')); im.alt = ''; im.decoding = 'async'; im.src = src(show, pi, false);
+      b.appendChild(im); b.addEventListener('click', () => openPhoto(show, k)); box.appendChild(b); later(() => b.classList.add('in'), 1800 + k * 120);          // each photo comes up once particles have pooled on its spot
+    });
+    layWall();
+    wallHold = wallGather = !reduced && !instant && mshow === show && form > 0.5 && spots();          // hold the particles together while they cross over
+    later(() => { wallHold = false; }, 3100);          // then let them drift off; the photos now cover where they were
+  } else {
+    [...box.children].forEach((b) => b.classList.remove('in'));          // photos fade out
+    wallGather = false; linesBackAt = 0;          // nothing is placed or jumped: as the photos thin out, drifting particles are drawn back onto the lines a few at a time, the same way a model first forms
+    wallOn = false; later(() => { if (!wallOn) { document.body.classList.remove('wall'); box.textContent = ''; wallHold = false; } }, 1700);
+  }
 }
 
 /* ---------- full-screen photo ---------- */
 function openPhoto(show, i) {
   if (!show || !show.photos.length) return;
-  lbShow = show; lbIndex = (i + show.photos.length) % show.photos.length; lastFocus = document.activeElement;
-  $('lbImg').src = src(show, lbIndex, false); $('lbImg').alt = show.artist + ' ' + show.title + ', photo ' + (lbIndex + 1);
-  $('lbCount').textContent = String(lbIndex + 1).padStart(2, '0') + ' / ' + String(show.photos.length).padStart(2, '0');
+  const set = picks(show); lbShow = show; lbIndex = (i + set.length) % set.length; lastFocus = document.activeElement; const pi = set[lbIndex];          // i counts along the photos on the wall
+  $('lbImg').src = src(show, pi, false); $('lbImg').alt = show.artist + ' ' + show.title + ', photo ' + (lbIndex + 1);
+  $('lbCount').textContent = String(lbIndex + 1).padStart(2, '0') + ' / ' + String(set.length).padStart(2, '0');
+  $('lbCredit').textContent = show.photos[pi].credit ? 'Photo: ' + show.photos[pi].credit : '';
   $('lb').classList.add('open'); $('lbClose').focus();
 }
 function closePhoto() { $('lb').classList.remove('open'); $('lbImg').removeAttribute('src'); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
