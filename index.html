@@ -28,7 +28,7 @@ a{color:var(--pale);text-decoration:none} a:hover{text-decoration:underline}
 <style>
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;z-index:1;cursor:grab}   /* the endless canvas: drag to move around */
 #gl:active{cursor:grabbing}
-.shade{position:fixed;left:0;top:0;bottom:0;width:min(640px,70vw);z-index:2;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.5) 45%,rgba(0,0,0,0))}   /* keeps the list readable over the particles */
+.shade{position:fixed;left:0;top:0;bottom:0;width:min(690px,72vw);z-index:2;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.5) 45%,rgba(0,0,0,0))}   /* keeps the list readable over the particles */
 #labels{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 #labels button{position:absolute;left:0;top:0;pointer-events:auto;white-space:nowrap;color:var(--pale);font-size:11px;letter-spacing:.08em;padding:6px 10px;border:1px solid rgba(255,214,138,.28);background:rgba(0,0,0,.55)}
 #labels button:hover,#labels button:focus-visible{color:var(--accent);border-color:var(--accent)}
@@ -55,7 +55,7 @@ a{color:var(--pale);text-decoration:none} a:hover{text-decoration:underline}
 #list{position:fixed;left:0;top:calc(var(--pad) + 74px);bottom:20px;width:max-content;min-width:var(--list-w);max-width:92vw;padding:0 18px 0 var(--pad);overflow-y:auto;overflow-x:hidden;z-index:3;scrollbar-width:thin}
 #list h2{margin:14px 0 2px;font:inherit;font-size:12px;color:var(--text);text-transform:uppercase;letter-spacing:.06em}
 #list h2:first-child{margin-top:0}
-#list button{display:grid;grid-template-columns:164px 215px 84px;column-gap:10px;text-align:left;white-space:nowrap;padding:0 0 0 14px;line-height:var(--row,25px);color:var(--text);letter-spacing:.03em;font-size:var(--rowfont,12px);position:relative}   /* a ledger: artist once, project, year */
+#list button{display:grid;grid-template-columns:164px 262px 84px;column-gap:10px;text-align:left;white-space:nowrap;padding:0 0 0 14px;line-height:var(--row,25px);color:var(--text);letter-spacing:.03em;font-size:var(--rowfont,12px);position:relative}   /* a ledger: artist once, project, year */
 #list button.first{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
 #list button.first:first-child{border-top:0;margin-top:0;padding-top:0}
 #list button .a{color:var(--pale)}
@@ -65,16 +65,18 @@ a{color:var(--pale);text-decoration:none} a:hover{text-decoration:underline}
 #list button[aria-current="true"].first::before{top:4px}
 #list button[aria-current="true"].first:first-child::before{top:0}
 #list button[aria-current="true"]::before{content:">";position:absolute;left:0;top:0;color:var(--accent)}
-.title{position:fixed;left:calc(var(--pad) + 580px);bottom:var(--pad);z-index:3;max-width:min(560px,90vw)}
+.title{position:fixed;left:calc(var(--pad) + 627px);bottom:var(--pad);z-index:3;max-width:min(560px,90vw)}
 .title h2{margin:0;font-family:var(--display);font-weight:500;font-size:clamp(24px,2.6vw,40px);line-height:1.1;color:var(--accent);text-wrap:balance}
 .title p{margin:6px 0 0;color:var(--pale);letter-spacing:.03em}
+.title #tRole{color:var(--text);font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;line-height:1.6;max-width:520px}   /* what he did on this show */
+.title #tRole:empty{display:none}
 #tCredit{position:fixed;right:var(--pad);bottom:14px;margin:0;z-index:3;color:#6f6e6a;font-size:10.5px;letter-spacing:.04em;pointer-events:none}   /* photographer credit: a quiet dark-grey line in the corner */
 .acts{display:flex;gap:10px;margin-top:14px;min-height:30px}
 .acts button{border:1px solid var(--line);padding:5px 11px;text-transform:uppercase;letter-spacing:.06em;font-size:11px;color:var(--text)}
 .acts button:hover{border-color:var(--accent);color:var(--accent)}
 .acts{visibility:hidden} body.hasphotos .acts{visibility:visible}   /* the Model / Photos switch, only for shows that have photos */
 .acts button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
-#wall{position:fixed;left:calc(var(--pad) + 580px);right:var(--pad);top:96px;bottom:176px;z-index:2;display:none}   /* the photo wall: a clean grid in place of the model */
+#wall{position:fixed;left:calc(var(--pad) + 627px);right:var(--pad);top:96px;bottom:216px;z-index:2;display:none}   /* the photo wall: a clean grid in place of the model */
 body.wall #wall{display:block}
 #wall button{position:absolute;overflow:hidden;background:transparent;opacity:0;transition:opacity 1.4s ease}   /* see-through until its photo comes up, so the particles pooling behind it show */
 #wall button.in{opacity:1}
@@ -88,6 +90,7 @@ body.wall #wall{display:block}
 <section class="title" aria-live="polite">
   <h2 id="tArtist">&nbsp;</h2>
   <p id="tSub">&nbsp;</p>
+  <p id="tRole"></p>
   <div class="acts">
     <button type="button" id="modelBtn" aria-pressed="true">Model</button>
     <button type="button" id="photosBtn" aria-pressed="false">Photos</button>
@@ -128,14 +131,15 @@ body.grid #grid{display:block}
   #mlist .art[aria-expanded="true"]{color:var(--accent)}
   #mlist .shows{display:none;padding-bottom:6px}
   #mlist .art[aria-expanded="true"]+.shows{display:block}
-  #mlist .shows button{min-height:42px;padding-left:16px;color:var(--text);font-size:13px;letter-spacing:.02em}
+  #mlist .shows button{min-height:42px;padding-left:16px;color:var(--text);font-size:12px;letter-spacing:.01em}
+  #mlist .shows button span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}   /* a show is always one line */
   #mlist .shows button span:last-child{color:var(--muted);white-space:nowrap}
   .title{display:none;left:var(--pad);right:var(--pad);bottom:88px;max-width:none}
   body.show .title{display:block}
   .title h2{font-size:30px}
   .acts{display:flex;position:fixed;left:var(--pad);bottom:80px;margin:0}
   .title{bottom:138px}
-  #wall{left:var(--pad);right:var(--pad);top:96px;bottom:236px}
+  #wall{left:var(--pad);right:var(--pad);top:96px;bottom:286px}
   #tCredit{bottom:6px;font-size:9px}
   #backBtn{position:fixed;left:var(--pad);right:var(--pad);bottom:24px;z-index:4;justify-content:center;min-height:44px;border:1px solid var(--line);text-transform:uppercase;letter-spacing:.06em;font-size:11px;color:var(--pale);background:rgba(0,0,0,.45)}
   body.show #backBtn{display:flex;align-items:center}

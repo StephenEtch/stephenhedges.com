@@ -407,7 +407,7 @@ function frame(now) {
     let best = null, bd = 1e9; for (const q of SHOWS) { const [qx, qy] = place(q), d = Math.hypot((qx - mx) * 0.8, qy - my); if (d < bd) { bd = d; best = q; } }
     if (bd < 760) { focus = best; const u = Math.min(1, Math.max(0, (bd - 300) / 460)); want = 1 - u * u * (3 - 2 * u); focusOn(best); } else { focusOn(picked); focus = picked; want = picked ? 1 : 0; }          // far from every show, nothing is highlighted unless one was picked
   }
-  if (focus && !focus.m && !focus.mp) loadModel(focus).catch(() => { $('note').textContent = 'This model did not load. Choose the show again to retry.'; });
+  if (focus && !focus.noModel && !focus.m && !focus.mp) loadModel(focus).catch(() => { $('note').textContent = 'This model did not load. Choose the show again to retry.'; });
   if (mshow !== focus || !t3) { formTo = 0; if (form < 0.04 && (!leaving || lineA < 0.06)) { leaving = false; if (focus && focus.m) bind(focus); else if (!focus && t3) release(); } } else formTo = wallOn && !wallHold ? 0 : want;          // while the photo wall is up, the model lets go
   form = formTo > form ? Math.min(formTo, form + dt * 0.42) : Math.max(formTo, form - dt * 0.8);
   if (reduced) form = formTo;
@@ -461,7 +461,7 @@ function frame(now) {
   for (const s of SHOWS) {
     const [sx, sy] = place(s), near = !skipped(s) && sx > -2200 && sx < W + 2200 && sy > -1600 && sy < H + 1600;
     if (near && s.ph.length) loadPhotos(s);
-    if (near && !s.m && !s.mp && loading < 2) loadModel(s).catch(() => {});          // fetch a show's model as the view comes near it
+    if (near && !s.noModel && !s.m && !s.mp && loading < 2) loadModel(s).catch(() => {});          // fetch a show's model as the view comes near it
     if (!near) continue;
     for (const p of s.ph) {
       const x = p.cx - s.x + sx - p.w / 2, y = p.cy - s.y + sy - p.h / 2; if (!p.ready || x > W || y > H || x + p.w < 0 || y + p.h < 0) continue;
@@ -545,11 +545,11 @@ function fitList() {
 function mark(show) {
   document.querySelectorAll('#list button').forEach((b) => b.setAttribute('aria-current', show && b.dataset.id === show.id ? 'true' : 'false'));
   document.body.classList.toggle('show', !!show); document.body.classList.toggle('hasphotos', !!(show && show.photos.length));          // on a phone the artist list gives way to the show, with a way back
-  $('tArtist').textContent = show ? show.artist : '\u00a0'; $('tSub').textContent = show ? show.title + (show.role ? ' / ' + show.role : '') : '\u00a0';
+  $('tArtist').textContent = show ? show.artist : '\u00a0'; $('tSub').textContent = show ? show.title : '\u00a0'; $('tRole').textContent = show && show.role ? show.role.split(/\s*,\s*/).join(' \u00b7 ') : ''; /* his roles on the show, on their own line */
   // credit whoever took the show's photos, by name, under the show's title
   const who = show ? [...new Set(show.photos.map((p) => p.credit).filter(Boolean))] : [], tc = $('tCredit');
   tc.hidden = !who.length; tc.textContent = who.length ? (show.photos.length > 1 ? 'Photos: ' : 'Photo: ') + who.join(', ') : '';          // a quiet line in the corner of the page
-  $('note').textContent = '';
+  $('note').textContent = show && show.noModel ? 'Drawing to come' : '';          // a show that is listed but has no drawing yet says so
 }
 
 function home() {
