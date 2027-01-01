@@ -11,6 +11,7 @@ const $ = (id) => document.getElementById(id);
 const UNIT = 20;              // stored integers per metre
 const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NP = window.innerWidth > 860 ? 52000 : 22000;          // particles
+const GUST = 150;   /* px a second: how hard the current takes a grain the moment it lets go of a drawing */
 const LEAD = 0.4;                // share of a model's particles that set off for it early, while the view is still travelling
 const STRANDS = 28, THRUST = 560, ARC = 0.5, WEAVE = 0.35;   // how particles fly to a model or to the photos: strands that share a path, the push, how far the path bends, how much it weaves
 const ONLINE_SIZE = 0.5, ONLINE_GAIN = 0.75;   // particles resting on a model: how big and how bright, against a free particle at middle depth
@@ -52,6 +53,7 @@ const WALL_N = 6;                // how many photos the wall shows; a fresh rand
 const px = new Float32Array(NP), py = new Float32Array(NP), vx = new Float32Array(NP), vy = new Float32Array(NP);
 const lvl = new Float32Array(NP), s1 = new Float32Array(NP), s2 = new Float32Array(NP), st = new Uint8Array(NP), ti = new Int32Array(NP);
 const twx = new Float32Array(NP), twy = new Float32Array(NP);
+const kt = new Float32Array(NP), was = new Uint8Array(NP); let dissolve = false;   /* kt: how much of the let-go gust a particle still feels. was: it was holding a spot on a drawing last frame. dissolve: a drawing is being left */
 const posArr = new Float32Array(NP * 3), colArr = new Float32Array(NP * 3), tcol = new Float32Array(NP * 3), wcol = new Float32Array(NP * 3), order = new Int32Array(NP), sd = new Float32Array(NP);
 let t3 = null, proj = null;                                   // the model's resting points in 3D, and where they land on screen this frame
 
@@ -354,9 +356,16 @@ function step(dt, now, mm) {
         if (r2 < 32400) { const g = Math.exp(-r2 / 6000) * (0.6 + 0.8 * s2[i]), side = (ex * bny + ey * -bnx) > 0 ? 1 : -1; ux += (bvx * 0.68 + bny * side * bsp * 0.1) * g; uy += (bvy * 0.68 - bnx * side * bsp * 0.1) * g; }
       }
       ux -= orb * zz;                                              // the slow orbit: particles in front slide one way, those behind slide back the other
-      vx[i] += (ux - vx[i]) * relax; vy[i] += (uy - vy[i]) * relax;
+      if (was[i]) { was[i] = 0; if (dissolve) kt[i] = 1; }
+      if (kt[i] > 0) {
+        /* Leaving a drawing: a grain that has just let go is caught by the current at once, several times stronger than the normal drift, with a small push of its own strand,
+           so the drawing breaks up into moving streams and never sits as a still cloud. The gust eases off over about two seconds into the ordinary drift. */
+        const k = kt[i], ph = ((s1[i] * 997 | 0) % STRANDS) * 2.399, fm = Math.hypot(fx, fy) + 1e-6, g = GUST * k * (0.6 + 0.8 * s2[i]), q = Math.min(1, dt * 5);
+        ux += (fx / fm * 0.8 + Math.cos(ph) * 0.35) * g; uy += (fy / fm * 0.8 + Math.sin(ph) * 0.35) * g;
+        vx[i] += (ux - vx[i]) * q; vy[i] += (uy - vy[i]) * q; kt[i] = k - dt / 2.2;
+      } else { vx[i] += (ux - vx[i]) * relax; vy[i] += (uy - vy[i]) * relax; }
     } else {
-      let gx, gy; if (st[i] === 1) { if (wallGather) { gx = wtx[i]; gy = wty[i]; } else { gx = proj[ti[i] * 2]; gy = proj[ti[i] * 2 + 1];
+      was[i] = 1; let gx, gy; if (st[i] === 1) { if (wallGather) { gx = wtx[i]; gy = wty[i]; } else { gx = proj[ti[i] * 2]; gy = proj[ti[i] * 2 + 1];
         if (kin) {          // A spot that is off screen is folded back inside it, nearer the edge the further away it really is. So particles never fly out of view:
           // they gather on the side the show is coming from, as a small distant cluster that grows and opens out as the view arrives.
           let d = gx - hw, a = d < 0 ? -d : d; if (a > kax) { const f = kax + kmx * (1 - 1 / (1 + (a - kax) / 700)); gx += ((d < 0 ? hw - f : hw + f) - gx) * kin; }
@@ -409,11 +418,12 @@ function frame(now) {
   }
   if (focus && !focus.noModel && !focus.m && !focus.mp) loadModel(focus).catch(() => { $('note').textContent = 'This model did not load. Choose the show again to retry.'; });
   if (mshow !== focus || !t3) { formTo = 0; if (form < 0.04 && (!leaving || lineA < 0.06)) { leaving = false; if (focus && focus.m) bind(focus); else if (!focus && t3) release(); } } else formTo = wallOn && !wallHold ? 0 : want;          // while the photo wall is up, the model lets go
-  form = formTo > form ? Math.min(formTo, form + dt * 0.42) : Math.max(formTo, form - dt * 0.8);
+  const going = mshow !== focus || !t3; dissolve = going && !reduced;   /* the drawing on screen is being left, for another show or for the start */
+  form = formTo > form ? Math.min(formTo, form + dt * 0.42) : Math.max(formTo, form - dt * (going ? 1.25 : 0.8));
   if (reduced) form = formTo;
   const mm = mshow && mshow.m ? modelMatrix(mshow, now) : null;
   step(dt, now, mm);
-  lineA += (Math.max(0, (form - 0.7) / 0.3) - lineA) * Math.min(1, dt * (leaving ? 4.5 : 1.6)); boost += ((t3 ? 1.6 + 8.4 * form : 1.6) - boost) * Math.min(1, dt * 0.8);
+  lineA += ((going ? form : Math.max(0, (form - 0.7) / 0.3)) - lineA) * Math.min(1, dt * (going ? 7 : 1.6));   /* on the way out the lines fade in step with the grains letting go, so lines and grains dissolve together */ boost += ((t3 ? 1.6 + 8.4 * form : 1.6) - boost) * Math.min(1, dt * 0.8);
 
   gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, posArr);
   gl.bindBuffer(gl.ARRAY_BUFFER, colBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, colArr);
@@ -494,7 +504,7 @@ function frame(now) {
   gl.enableVertexAttribArray(lloc.p); gl.enableVertexAttribArray(lloc.c);
   for (const [s, q] of seen) {
     if (s !== mshow || lineA < 0.01) continue;          // only the focused model draws its lines; drawing every passing stage's full line set was costly
-    { const hide = wallOn || now < linesBackAt; wallK += ((hide ? 1 : 0) - wallK) * Math.min(1, dt * (hide ? 3.2 : 0.9)); } const al = lineA * lineA * (1 - wallK) * (1 - wallK);          // the drawn lines fade as the photos take over
+    { const hide = wallOn || now < linesBackAt; wallK += ((hide ? 1 : 0) - wallK) * Math.min(1, dt * (hide ? 3.2 : 0.9)); } const al = (going ? Math.sqrt(lineA) : lineA * lineA) * (1 - wallK) * (1 - wallK);   /* on the way out the lines hold on while most grains are still in place, and go as the last ones leave */          // the drawn lines fade as the photos take over
     if (al < 0.004) continue;
     gl.bindBuffer(gl.ARRAY_BUFFER, s.m.buf); gl.vertexAttribPointer(lloc.p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(lloc.c, 3, gl.FLOAT, false, 24, 12);
     gl.uniformMatrix4fv(lloc.m, false, new Float32Array(q.m)); gl.uniform3fv(lloc.eye, new Float32Array(q.eye)); gl.uniform1f(lloc.r, q.dist); gl.uniform1f(lloc.a, al);
@@ -561,7 +571,7 @@ function home() {
 function open(id) {
   const show = SHOWS.find((s) => s.id === id); if (!show) return home();
   if (picked !== show) setWall(false, true);          // a new show starts on its model
-  if (mshow && mshow !== show && t3) { st.fill(0); form = 0; leaving = true; }          // the old model's particles let go where they are and stay in view; only its drawn lines ride away, fading
+  if (mshow && mshow !== show && t3) leaving = true;          // the old model's particles let go where they are and stay in view; only its drawn lines ride away, fading
   ++loadToken; clearTimeout(hoverT); picked = show; travel = null; focusOn(show);                     // the world takes the new show's tint at once; the old model starts to dissolve
   try { if (location.hash.slice(1) !== show.id) history[location.hash ? 'replaceState' : 'pushState'](null, '', '#' + show.id); } catch (e) { /* hash is a convenience only */ }          // from the list, the phone's own Back returns to the list
   if (!gl) return;
