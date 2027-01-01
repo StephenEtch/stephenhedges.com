@@ -12,60 +12,7 @@
   ],
   "r": 31.23,
   "lines": 126091,
-  "photos": [
-   {
-    "w": 1600,
-    "h": 900
-   },
-   {
-    "w": 1600,
-    "h": 900
-   },
-   {
-    "w": 900,
-    "h": 1600
-   },
-   {
-    "w": 1600,
-    "h": 900
-   },
-   {
-    "w": 900,
-    "h": 1600
-   },
-   {
-    "w": 1600,
-    "h": 900
-   },
-   {
-    "w": 1600,
-    "h": 900
-   },
-   {
-    "w": 900,
-    "h": 1600
-   },
-   {
-    "w": 1600,
-    "h": 900
-   },
-   {
-    "w": 1600,
-    "h": 900
-   },
-   {
-    "w": 900,
-    "h": 1600
-   },
-   {
-    "w": 900,
-    "h": 1600
-   },
-   {
-    "w": 900,
-    "h": 1600
-   }
-  ],
+  "photos": [],
   "fw": 0.54,
   "fh": 0.274,
   "fx": 0.011,
@@ -597,7 +544,88 @@
   ],
   "r": 24.81,
   "lines": 90002,
-  "photos": [],
+  "photos": [
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1067,
+    "h": 1600,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1067,
+    "h": 1600,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1227,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1067,
+    "h": 1600,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1280,
+    "h": 1600,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1600,
+    "h": 1067,
+    "credit": "Julian Bajsel"
+   },
+   {
+    "w": 1067,
+    "h": 1600,
+    "credit": "Julian Bajsel"
+   }
+  ],
   "fw": 0.328,
   "fh": 0.357,
   "fx": 0.0,
@@ -659,5 +687,24 @@
   "fh": 0.548,
   "fx": 0.007,
   "fy": -0.034
+ },
+ {
+  "id": "fred-lac",
+  "artist": "Fred again..",
+  "title": "LA Coliseum - 2024",
+  "role": "",
+  "color": "#4dff9e",
+  "t": [
+   0.0,
+   10.15,
+   3.0
+  ],
+  "r": 77.61,
+  "lines": 135115,
+  "photos": [],
+  "fw": 0.302,
+  "fh": 0.285,
+  "fx": -0.005,
+  "fy": -0.091
  }
 ]
