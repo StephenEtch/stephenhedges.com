@@ -31,7 +31,7 @@ let W = 1, H = 1, dpr = 1, lastT = 0;
 let NA = NP, fAcc = 0, fN = 0, cAcc = 0;                      // how many particles are live right now: fewer if this device is struggling to keep up
 const CS = 40; let gW = 0, gH = 0, grid = null;               // the current is worked out on a coarse grid each frame and read off per particle
 let camX = 0, camY = 0, camTX = 0, camTY = 0;                // the canvas point at the middle of the view, and where it is heading
-let mx = 0, my = 0, mOn = false, drag = null;
+let mx = 0, my = 0, mOn = false, drag = null, touching = false;
 const BAND_PULL = 1.0, BAND_DRAG = 1.45;   // the orbit's rubber band: how hard the pointer pulls, and how quickly the swing dies down
 let oyawTo = 0, oelTo = 0, oyawV = 0, oelV = 0;
 let oyaw = 0, oel = 0;          // live orbit: how far the pointer has swung the camera round and above the model
@@ -655,12 +655,13 @@ async function start() {
   if (gl) seedParticles();
   const c = $('gl'), at = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   window.addEventListener('pointermove', (e) => {
-    [mx, my] = at(e); mOn = e.pointerType !== 'touch' || !!drag; mOver = e.target === c;
+    [mx, my] = at(e); mOn = e.pointerType !== 'touch' || touching; mOver = e.target === c;
     if (drag) { const ddx = e.clientX - drag.x, ddy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(ddx) + Math.abs(ddy); camTX -= ddx; camTY -= ddy; camX -= ddx; camY -= ddy; flowX -= ddx; flowY -= ddy; for (let i = 0; i < NP; i++) { const dep = st[i] === 0 ? 0.3 + 0.7 * sd[i] : 1; px[i] += ddx * dep; py[i] += ddy * dep; } }
   }, { passive: true });
-  c.addEventListener('pointerdown', (e) => { travel = null; planned = null; drag = { x: e.clientX, y: e.clientY, moved: 0 }; c.setPointerCapture(e.pointerId); });
-  const up = (e) => { if (drag && drag.moved < 6) { const [x, y] = at(e), hit = photoAt(x, y); if (hit) openPhoto(hit[0], hit[1]); } drag = null; if (e.pointerType === 'touch') mOn = false; };
-  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', () => { drag = null; });
+  // A finger is a pointer, not a drag: touching and sliding steers the orbit and brushes the particles, exactly as moving a mouse does, and never moves the view.
+  c.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { [mx, my] = at(e); lmx = mx; lmy = my; mOn = true; mOver = true; touching = true; c.setPointerCapture(e.pointerId); return; } travel = null; planned = null; drag = { x: e.clientX, y: e.clientY, moved: 0 }; c.setPointerCapture(e.pointerId); });
+  const up = (e) => { if (drag && drag.moved < 6) { const [x, y] = at(e), hit = photoAt(x, y); if (hit) openPhoto(hit[0], hit[1]); } drag = null; if (e.pointerType === 'touch') { mOn = false; touching = false; } };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', (e) => { drag = null; if (e.pointerType === 'touch') { mOn = false; touching = false; } });
   document.addEventListener('pointerleave', () => { mOn = false; });
   c.addEventListener('wheel', (e) => { e.preventDefault(); travel = null; planned = null; camTX += e.deltaX; camTY += e.deltaY; }, { passive: false });
   $('homeBtn').addEventListener('click', home);
