@@ -687,3 +687,23 @@ async function start() {
   if (SHOWS.some((s) => s.id === first)) { const s = SHOWS.find((q) => q.id === first); camX = camTX = s.x; camY = camTY = s.y; open(first); } else mark(null);
 }
 start();
+
+/* The second role line works like an old airport flip board. Every few seconds it changes to the next role: each letter flips forward through the alphabet
+   until it reaches the one it needs, starting from the left, so the new word rattles into place. The line is always 18 letters wide, the width of TECHNICAL DIRECTOR. */
+(function () {
+  const el = document.getElementById('flip'); if (!el) return;
+  const ROLES = ['PRODUCTION DESIGN', 'LIGHTING DESIGN', 'SHOW DIRECTION'], SET = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ', N = 18, HOLD = 3600, TICK = 45;
+  let cur = ROLES[0].padEnd(N).split(''), k = 0;
+  el.textContent = cur.join('');
+  if (reduced) { setInterval(() => { k = (k + 1) % ROLES.length; el.textContent = ROLES[k].padEnd(N); }, 6000); return; }   /* reduced motion: the role simply changes, with no flipping */
+  function next() {
+    k = (k + 1) % ROLES.length; const to = ROLES[k].padEnd(N).split(''); let step = 0;
+    const t = setInterval(() => {
+      let busy = false;
+      for (let i = 0; i < N; i++) { if (cur[i] === to[i]) continue; busy = true; if (step >= i) cur[i] = SET[(SET.indexOf(cur[i]) + 1) % SET.length]; }
+      step++; el.textContent = cur.join('');
+      if (!busy) { clearInterval(t); setTimeout(next, HOLD); }
+    }, TICK);
+  }
+  setTimeout(next, HOLD);
+})();
