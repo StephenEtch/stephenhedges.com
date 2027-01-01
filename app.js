@@ -108,7 +108,7 @@ function initGL() {
 }
 
 function resize() {
-  const c = $('gl'); dpr = Math.min(window.devicePixelRatio || 1, 1.5); W = c.clientWidth || 1; H = c.clientHeight || 1;
+  const c = $('gl'); dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth > 860 ? 1.5 : 3); /* a phone's screen is small and very dense: drawn at its full sharpness, or lines go soft and fat and particles blocky */ W = c.clientWidth || 1; H = c.clientHeight || 1;
   const w = Math.round(W * dpr), h = Math.round(H * dpr);
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const a = Math.max(2, Math.ceil(w / 2)), b = Math.max(2, Math.ceil(h / 2));
