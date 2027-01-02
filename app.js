@@ -16,8 +16,10 @@ const LEAD = 0.4;                // share of a model's particles that set off fo
 const STRANDS = 28, THRUST = 560, ARC = 0.5, WEAVE = 0.35;   // how particles fly to a model or to the photos: strands that share a path, the push, how far the path bends, how much it weaves
 const ONLINE_SIZE = 0.5, ONLINE_GAIN = 0.75;   // particles resting on a model: how big and how bright, against a free particle at middle depth
 const SPEED = 0.5;              // how fast the drifting particles travel along the flow; 1 = the earlier speed
+const SMOKE_GAIN = 1.3;   /* the wisps leave gaps, so what is left is lit a little more to keep the same overall weight */
 const GAS = 0.13;               // strength of the soft glow under the particles; 0 = none, 0.95 = the first, heavy version
 const CLOUD_F = 1.45;            // how many cloud ribbons the landscape carries
+const SWARP = 0.07, SBLUR = 0.012, SDENS = 24, SFLOOR = 0.02, STILE = 820;   /* smoke: how far the edges curl (share of screen height), how much it is softened, how quickly it thickens, how thick the particles must lie before any smoke shows, and the size in px of one repeat of its texture */
 const GLO = 0.012, GHI = 0.075;   // how thick the particles must lie for the gas to start to glow, and to glow fully
 const gasNow = [0.13, 0.12, 0.46, 0.55, 0.7, 0.95], gasTo = [0.13, 0.12, 0.46, 0.55, 0.7, 0.95];   // the gas colour: deep edge, pale core; it eases to the world tint
 const BLOB = 58;              // width in px of the soft patch each particle uncovers
@@ -31,7 +33,7 @@ let posBuf, colBuf, seedBuf, quadBuf, fbo, ftex, fw = 0, fh = 0;
 let W = 1, H = 1, dpr = 1, lastT = 0;
 let NA = NP, fAcc = 0, fN = 0, cAcc = 0;                      // how many particles are live right now: fewer if this device is struggling to keep up
 const CS = 40; let gW = 0, gH = 0, grid = null;               // the current is worked out on a coarse grid each frame and read off per particle
-let camX = 0, camY = 0, camTX = 0, camTY = 0;                // the canvas point at the middle of the view, and where it is heading
+let nzTex = null; let camX = 0, camY = 0, camTX = 0, camTY = 0;                // the canvas point at the middle of the view, and where it is heading
 let mx = 0, my = 0, mOn = false, drag = null, touching = false;
 const BAND_PULL = 1.0, BAND_DRAG = 1.45;   // the orbit's rubber band: how hard the pointer pulls, and how quickly the swing dies down
 let oyawTo = 0, oelTo = 0, oyawV = 0, oelV = 0;
@@ -88,7 +90,13 @@ function initGL() {
     'precision mediump float;varying vec2 uv;uniform sampler2D tex,mask;uniform vec2 fres;uniform float boost;void main(){float d=texture2D(mask,gl_FragCoord.xy/fres).r*boost;float m=smoothstep(0.08,0.5,d);vec2 e=min(uv,1.0-uv);float edge=smoothstep(0.0,0.03,min(e.x,e.y));gl_FragColor=vec4(texture2D(tex,uv).rgb*m*(0.25+0.75*edge),m);}');
   // the gas: a soft glow wherever particles lie thick, deep-coloured at its thin edges and pale at its core, so the dust reads as clouds and not as loose dots
   gprog = link('attribute vec2 q;void main(){gl_Position=vec4(q*2.0-1.0,0.0,1.0);}',
-    'precision mediump float;uniform sampler2D mask,occ;uniform vec2 fres;uniform vec3 deep,pale;uniform float k,os;void main(){vec2 u=gl_FragCoord.xy/fres;float d=texture2D(mask,u).g;float g=smoothstep(GLO,GHI,d);float core=smoothstep(GHI,GHI*2.6,d);vec3 c=mix(deep,pale,g*g)*g*(0.55+0.45*g)+pale*core*0.35;gl_FragColor=vec4(c*k*(1.0-os*texture2D(occ,u).r),1.0);}'.replace(/GLO/g, GLO.toFixed(3)).replace(/GHI/g, GHI.toFixed(3)));
+    /* Smoke. The thickness of the particles is read through a slowly drifting noise picture: the noise bends where the thickness is looked up, so the edges curl into
+       tendrils, and it thins the result in streaks, so the body is wisps with gaps, not a smooth blob. The brightness rises gently with thickness and has no hard edge. */
+    ('precision mediump float;uniform sampler2D mask,occ,nz;uniform vec2 fres,off;uniform vec3 deep,pale;uniform float k,os,t,sc;void main(){vec2 u=gl_FragCoord.xy/fres;vec2 p=(gl_FragCoord.xy+off)*sc;' +
+    'float a=texture2D(nz,p+vec2(0.0,t*0.0045)).r,b=texture2D(nz,p*1.13+vec2(0.37,0.61)-vec2(t*0.0038,0.0)).r;vec2 w=vec2(a,b)-0.5;vec2 asp=vec2(fres.y/fres.x,1.0);vec2 uw=u+w*asp*SWARP;vec2 r=asp*SBLUR;' +
+    'float d=0.36*texture2D(mask,uw).g+0.16*(texture2D(mask,uw+vec2(r.x,r.y)).g+texture2D(mask,uw+vec2(-r.x,r.y)).g+texture2D(mask,uw+vec2(r.x,-r.y)).g+texture2D(mask,uw-vec2(r.x,r.y)).g);' +
+    'vec2 q1=vec2(p.x*0.80-p.y*0.60,p.x*0.60+p.y*0.80),q2=vec2(p.x*0.47+p.y*0.88,-p.x*0.88+p.y*0.47);float s1=texture2D(nz,q1*2.6+w*0.30+vec2(t*0.0034,-t*0.0027)).r,s2=texture2D(nz,q2*6.3-w*0.22+vec2(-t*0.0051,t*0.0043)).r;float wisp=smoothstep(0.30,0.78,s1*0.62+s2*0.38);' +
+    'float g=1.0-exp(-max(d-SFLOOR,0.0)*SDENS);g*=0.10+1.55*wisp;g=min(g,1.0);vec3 c=mix(deep,pale,g)*g;gl_FragColor=vec4(c*k*(1.0-os*texture2D(occ,u).r),1.0);}').replace(/SWARP/g, SWARP.toFixed(3)).replace(/SBLUR/g, SBLUR.toFixed(4)).replace(/SDENS/g, SDENS.toFixed(1)).replace(/SFLOOR/g, SFLOOR.toFixed(3)));
   // a stage you are passing: a loose, shimmering cloud of particles in its shape, not yet pulled tight
   hprog = link('attribute vec3 p;attribute vec3 c;attribute float sd;uniform mat4 m;uniform vec3 ctr;uniform float fr,t,amp,size,a;varying vec3 col;void main(){vec3 q=p+amp*(0.25+sd)*vec3(sin(t*0.5+sd*40.0),sin(t*0.43+sd*71.0),cos(t*0.37+sd*23.0));gl_Position=m*vec4(q,1.0);gl_PointSize=size*(0.6+sd);float out_=distance(p.xz,ctr.xz)/fr;float focus=clamp(1.0-(out_-1.1)/0.9,0.06,1.0);col=c*a*focus;}',
     'precision mediump float;varying vec3 col;void main(){float d=length(gl_PointCoord-0.5);float a=smoothstep(0.5,0.0,d);gl_FragColor=vec4(col*a*a,1.0);}');
@@ -97,13 +105,20 @@ function initGL() {
   hloc = names(hprog, ['p', 'c', 'sd'], ['m', 'ctr', 'fr', 't', 'amp', 'size', 'a']);
   lloc = names(lprog, ['p', 'c'], ['m', 'eye', 'r', 'ctr', 'fr', 'a']);
   ploc = names(pprog, ['p', 'sd', 'c'], ['res', 'size', 'gain', 'mono', 'occ', 'fres', 'os', 'side']);
-  gloc = names(gprog, ['q'], ['mask', 'occ', 'fres', 'deep', 'pale', 'k', 'os']);
+  gloc = names(gprog, ['q'], ['mask', 'occ', 'fres', 'deep', 'pale', 'k', 'os', 'nz', 'off', 't', 'sc']);
   qloc = names(qprog, ['q'], ['rect', 'res', 'tex', 'mask', 'fres', 'boost']);
   posBuf = gl.createBuffer(); colBuf = gl.createBuffer(); seedBuf = gl.createBuffer(); quadBuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferData(gl.ARRAY_BUFFER, posArr, gl.DYNAMIC_DRAW);
   MAXB = gl.getExtension('EXT_blend_minmax');
   const hf = gl.getExtension('OES_texture_half_float'); gl.getExtension('OES_texture_half_float_linear'); HF = hf && gl.getExtension('EXT_color_buffer_half_float') ? hf.HALF_FLOAT_OES : null;
+  { /* the smoke's texture: a small repeating picture of soft cloudy noise, made once */
+    const NZ = 256, px = new Uint8Array(NZ * NZ), lat = (per, seed) => { const g = new Float32Array(per * per); let x = seed; for (let i = 0; i < g.length; i++) { x = (x * 1664525 + 1013904223) >>> 0; g[i] = x / 4294967296; } return g; };
+    const octs = [[5, 0.30], [9, 0.28], [17, 0.21], [33, 0.13], [64, 0.08]].map(([per, amp], i) => ({ per, amp, g: lat(per, 977 + i * 131) }));
+    for (let y = 0; y < NZ; y++) for (let x = 0; x < NZ; x++) { let v = 0; for (const o of octs) { const fx = x / NZ * o.per, fy = y / NZ * o.per, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), x1 = (ix + 1) % o.per, y1 = (iy + 1) % o.per;
+      v += o.amp * ((o.g[iy * o.per + ix] * (1 - sx) + o.g[iy * o.per + x1] * sx) * (1 - sy) + (o.g[y1 * o.per + ix] * (1 - sx) + o.g[y1 * o.per + x1] * sx) * sy); } px[y * NZ + x] = Math.max(0, Math.min(255, v * 255)); }
+    nzTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, nzTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, NZ, NZ, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, px);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.activeTexture(gl.TEXTURE0); }
   fbo = gl.createFramebuffer(); ftex = gl.createTexture(); ofbo = gl.createFramebuffer(); otex = gl.createTexture();
   gl.blendFunc(gl.ONE, gl.ONE); gl.disable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 1);
   return true;
@@ -457,7 +472,8 @@ function frame(now) {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ftex); gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(gloc.mask, 1); gl.uniform1i(gloc.occ, 2); gl.uniform2f(gloc.fres, $('gl').width, $('gl').height);
     gl.uniform3f(gloc.deep, gasNow[0], gasNow[1], gasNow[2]); gl.uniform3f(gloc.pale, gasNow[3], gasNow[4], gasNow[5]);
-    gl.uniform1f(gloc.k, GAS * (1 - 0.6 * form)); gl.uniform1f(gloc.os, solid ? Math.min(1, form * 1.4) : 0);
+    gl.uniform1i(gloc.nz, 3); gl.uniform2f(gloc.off, (camX * 0.55 * dpr) % (STILE * dpr * 64), (-camY * 0.55 * dpr) % (STILE * dpr * 64)); gl.uniform1f(gloc.t, reduced ? 0 : (now / 1000) % 3600); gl.uniform1f(gloc.sc, 1 / (STILE * dpr));
+    gl.uniform1f(gloc.k, GAS * SMOKE_GAIN * (1 - 0.6 * form)); gl.uniform1f(gloc.os, solid ? Math.min(1, form * 1.4) : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disableVertexAttribArray(gloc.q); }
 
   // 2. the particles at the back, hidden where a solid face of the focused model covers them
