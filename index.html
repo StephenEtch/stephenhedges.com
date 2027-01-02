@@ -126,8 +126,8 @@ body.grid #grid{display:block}
   .shade{width:100%;background:rgba(0,0,0,.38);transition:opacity .4s}
   body.show .shade{opacity:0}
   #list,#labels{display:none}
-  .top{gap:10px;align-items:stretch;--f:min(calc((100vw - 46px) / 24.8),18px)}.who{font-size:var(--f);gap:1.478em}.me{font-size:1em}.what{font-size:1em}   /* name and roles stay side by side on the same two rows; their size follows the screen width so the pair always fits beside the clock */
-  .right{font-size:calc(var(--f) * .62);line-height:1;flex:none;display:flex;flex-direction:column;justify-content:space-between}.clock span{display:block;margin-top:.22em}.links{margin-top:0;gap:calc(var(--f) * .7)}.links svg{width:calc(var(--f) * .8);height:calc(var(--f) * .8)}.links a{padding:10px;margin:-10px}   /* city, time and links are three small lines that together stand exactly as tall as the two rows of the name */
+  .top{gap:10px;align-items:stretch;--f:min(calc((100vw - 46px) / 24.3),18px)}.who{font-size:var(--f);gap:1.478em}.me{font-size:1em}.what{font-size:1em}   /* name and roles stay side by side on the same two rows; their size follows the screen width so the pair always fits beside the clock */
+  .right{font-size:calc(var(--f) * .56);line-height:1;flex:none;display:flex;flex-direction:column;justify-content:space-between}.clock span{display:block;margin-top:.1em}.links{margin-top:0;gap:calc(var(--f) * .6)}.links svg{width:calc(var(--f) * 1.08);height:calc(var(--f) * 1.08)}.links a{padding:10px;margin:-10px}   /* city, time and links are three small lines that together stand exactly as tall as the two rows of the name */
   #mlist{display:block;position:fixed;left:0;right:0;top:calc(var(--pad) + 52px);bottom:0;padding:0 var(--pad) 28px;overflow-y:auto;z-index:3;-webkit-overflow-scrolling:touch}
   body.show #mlist{display:none}
   #mlist button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left}
